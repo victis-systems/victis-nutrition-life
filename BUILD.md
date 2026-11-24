@@ -45,6 +45,7 @@ Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.
    ```
    keytool -genkeypair -v -keystore ~/victis-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
    ```
+   On Windows, use `-keystore %USERPROFILE%\victis-upload.jks` instead. The same upload key can sign all three Life apps.
    Google Play App Signing holds the real app signing key. This upload key only proves the upload came from you, and Google can reset it if it's lost.
 2. Build the bundle, either way:
    - **Android Studio:** open `android-app/android`, then **Build > Generate Signed App Bundle or APK > Android App Bundle**, pick your keystore, and choose **release**.
@@ -55,6 +56,7 @@ Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.
      keyAlias=upload
      keyPassword=...
      ```
+     On Windows, write `storeFile` with forward slashes, for example `C:/Users/you/victis-upload.jks`, and run `gradlew.bat bundleRelease`.
 3. Upload the `.aab` file to the Play Console. Android Studio puts it in `android-app/android/app/release/`; the command line puts it in `android-app/android/app/build/outputs/bundle/release/`.
 
 Before each new upload, raise `versionCode` (by 1) and `versionName` in `android-app/android/app/build.gradle`. Play rejects a bundle whose `versionCode` it has already seen.
