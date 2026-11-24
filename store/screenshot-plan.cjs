@@ -15,9 +15,9 @@ module.exports = {
     var log = [
       food(0, "Breakfast", "Oatmeal with blueberries and peanut butter", "Medium"),
       food(0, "Breakfast", "Black coffee", "Large"),
-      food(0, "Lunch", "Grilled chicken salad with avocado", "Large"),
+      food(0, "Lunch", "Chicken breast, rice and broccoli", "Medium"),
       food(0, "Snack", "Greek yogurt and an apple", "Small"),
-      food(1, "Breakfast", "Two eggs and wheat toast", "Medium"),
+      food(1, "Breakfast", "2 eggs and 1 slice toast", "Medium"),
       food(1, "Lunch", "Turkey sandwich", "Medium"),
       food(1, "Dinner", "Salmon, rice and broccoli", "Large"),
       food(2, "Dinner", "Chicken stir fry", "Medium")
