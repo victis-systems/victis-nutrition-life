@@ -1,0 +1,91 @@
+# Weekly fixes: once a week, every bot fix that passed its tests is merged into one
+# branch, and one pull request goes up. Merging that pull request is the weekly update.
+# Run it any time from the Actions tab with "Run workflow".
+name: Weekly fixes
+
+on:
+  schedule:
+    - cron: "0 16 * * 1" # Mondays, 16:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: weekly-fixes
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ github.event.repository.default_branch || 'main' }}
+      BRANCH: weekly/fixes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge this week's fixes into one branch
+        id: merge
+        run: |
+          bash .github/bot/labels.sh
+          git config user.name "victis-fix-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B "$BRANCH" "origin/$BASE"
+          # Close bot pull requests whose issue is already closed, for example after a
+          # squash merge of last week's bundle.
+          gh pr list --state open --label bot-fix-pr --limit 50 --json number,body \
+            --jq '.[] | "\(.number) \(.body | capture("Fixes #(?<n>[0-9]+)").n // "")"' |
+          while read -r pr issue; do
+            [ -n "$issue" ] || continue
+            if [ "$(gh issue view "$issue" --json state --jq .state)" = "CLOSED" ]; then
+              gh pr close "$pr" --comment "Issue #$issue is closed, so this fix is done or no longer needed." --delete-branch
+            fi
+          done
+          prs="$(gh pr list --state open --label bot-fix-pr --limit 50 --json number,headRefName,labels \
+            --jq '.[] | select([.labels[].name] | index("tests-failed") | not) | select(.headRefName | startswith("bot/")) | "\(.number) \(.headRefName)"' | sort -n)"
+          included=""; skipped=""
+          while read -r num ref; do
+            [ -z "$num" ] && continue
+            if git merge -q --no-ff --no-edit -m "Weekly fixes: include #$num" "origin/$ref"; then
+              included="$included $num"
+            else
+              git merge --abort
+              skipped="$skipped $num"
+            fi
+          done <<< "$prs"
+          echo "included=$included" >> "$GITHUB_OUTPUT"
+          echo "skipped=$skipped" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the weekly pull request
+        if: steps.merge.outputs.included != ''
+        env:
+          INCLUDED: ${{ steps.merge.outputs.included }}
+          SKIPPED: ${{ steps.merge.outputs.skipped }}
+        run: |
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+          {
+            echo "This week's fixes from the fix bot. Merge this one pull request to take all of them."
+            echo
+            for n in $INCLUDED; do
+              issue="$(gh pr view "$n" --json body --jq '.body' | grep -oE '^Fixes #[0-9]+' | head -1)"
+              title="$(gh pr view "$n" --json title --jq .title)"
+              echo "- $title (#$n). $issue"
+            done
+            if [ -n "$SKIPPED" ]; then
+              echo
+              echo "Held back because they clash with another fix this week:$(for n in $SKIPPED; do printf ' #%s' "$n"; done). Once this one is merged, add the bot-fix label to their issues and the bot will redo them on top of it."
+            fi
+          } > /tmp/weekly-body.md
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file /tmp/weekly-body.md
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "Weekly fixes $(date -u +%Y-%m-%d)" \
+              --body-file /tmp/weekly-body.md --label weekly-fixes
+          fi
