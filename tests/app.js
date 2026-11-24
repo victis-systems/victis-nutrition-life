@@ -9,6 +9,8 @@ const { openApp, seedStorage } = require('./fixtures');
 // back food, water and custom foods. The tests run against either build of
 // index.html: UI_FIXES says which one this is, and known-bug notes are marked
 // test.fail(!UI_FIXES, ...) so they become normal tests once the fixes land.
+// The Life apps get UI and bug fixes only, so the fixed build keeps main's basic
+// food estimates, and no test depends on the fix PR's estimate upgrades.
 const UI_FIXES = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('function VictisAppLock(');
 
 // Settings sections, and the one that holds calorie and macro goals.
