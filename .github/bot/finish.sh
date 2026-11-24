@@ -81,9 +81,12 @@ odd_modes="$(git diff --cached --summary | grep -E 'mode (120000|160000)' || tru
 links_in() { git diff --cached --unified=0 | grep -E "^$1" | grep -vE '^(\+\+\+|---) ' | grep -Eio 'https?://[^"'"'"' )<>]+' | sort -u || true; }
 new_links="$(comm -23 <(links_in '\+') <(links_in '-'))"
 size="$(git diff --cached --numstat | awk '{s+=$1+$2} END {print s+0}')"
+# Encoded code (like an app stored as base64) can't be read by these checks, so it can't change.
+encoded="$(git diff --cached --unified=0 | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -cE '[A-Za-z0-9+/]{1000,}' || true)"
 
 [[ -n "$blocked" ]] && reject "it touched files the bot may not change: $(echo "$blocked" | tr '\n' ' ')"
 [[ -n "$odd_modes" ]] && reject "it added a link to another file or folder"
+[[ "$encoded" -gt 0 ]] && reject "it changed encoded code that the checks can't read"
 [[ -n "$new_links" ]] && reject "it added web addresses, and new network calls need Derek's OK: $(echo "$new_links" | tr '\n' ' ')"
 [[ "$size" -gt "${MAX_CHANGED_LINES:-400}" ]] && reject "it changed $size lines, more than a small fix should"
 
