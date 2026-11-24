@@ -34,6 +34,10 @@ Nutrition Life doesn't use the internet. The app isn't given permission to go on
 
 - **Links you tap.** The Victis logo shows a link to Dollar Donation Club, an outside website, and some screens have links that open YouTube. These open outside Nutrition Life, in your phone's browser or the YouTube app. Once you're there, that site's own privacy policy applies.
 
+## Voice entry and the microphone
+
+Voice entry is optional. The first time you tap the microphone button, Android asks whether Nutrition Life may use the microphone, and you can say no and type instead. When you speak, Android's own speech feature turns your words into text on the phone itself, without going online, and only that text goes into the food box. Nutrition Life doesn't keep or send the recording. On phones that can't do this on the phone itself, the button says voice entry isn't available and records nothing. You can turn the microphone off for Nutrition Life at any time in your phone's Settings, under Apps, Nutrition Life, Permissions.
+
 ## Your backups
 
 When you make a backup or an export, Nutrition Life opens Android's save screen and you choose where the file goes, such as a folder on your phone or your own Google Drive. Victis never receives a copy. A backup holds everything you've entered and isn't password protected, so keep it somewhere you trust.
