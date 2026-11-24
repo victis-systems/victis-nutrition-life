@@ -80,6 +80,16 @@ odd_modes="$(git diff --cached --summary | grep -E 'mode (120000|160000)' || tru
 # because some files keep a whole app on one long line.
 links_in() { git diff --cached --unified=0 | grep -E "^$1" | grep -vE '^(\+\+\+|---) ' | grep -Eio 'https?://[^"'"'"' )<>]+' | sort -u || true; }
 new_links="$(comm -23 <(links_in '\+') <(links_in '-'))"
+# Network calls built from pieces (like "ht"+"tps://") get past the address check,
+# so a fix may not add any more fetch, XMLHttpRequest, sendBeacon, WebSocket,
+# EventSource or importScripts calls than the changed lines already had.
+net_count() { git diff --cached --unified=0 | grep -E "^$1" | grep -vE '^(\+\+\+|---) ' | grep -oE "$2" | wc -l || true; }
+new_net=""
+for api in 'fetch[[:space:]]*\(' 'XMLHttpRequest' 'sendBeacon' 'WebSocket' 'EventSource' 'importScripts'; do
+  if [[ "$(net_count '\+' "$api")" -gt "$(net_count '-' "$api")" ]]; then
+    new_net="$new_net ${api%%\[*}"
+  fi
+done
 size="$(git diff --cached --numstat | awk '{s+=$1+$2} END {print s+0}')"
 # Encoded code (like an app stored as base64) can't be read by these checks, so it can't change.
 encoded="$(git diff --cached --unified=0 | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -cE '[A-Za-z0-9+/]{1000,}' || true)"
@@ -88,6 +98,7 @@ encoded="$(git diff --cached --unified=0 | grep -E '^[-+]' | grep -vE '^(\+\+\+|
 [[ -n "$odd_modes" ]] && reject "it added a link to another file or folder"
 [[ "$encoded" -gt 0 ]] && reject "it changed encoded code that the checks can't read"
 [[ -n "$new_links" ]] && reject "it added web addresses, and new network calls need Derek's OK: $(echo "$new_links" | tr '\n' ' ')"
+[[ -n "$new_net" ]] && reject "it added a network call ($new_net ), and new network calls need Derek's OK"
 [[ "$size" -gt "${MAX_CHANGED_LINES:-400}" ]] && reject "it changed $size lines, more than a small fix should"
 
 case "${TESTS:-none}" in
