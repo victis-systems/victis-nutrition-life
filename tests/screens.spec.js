@@ -77,7 +77,7 @@ for (const [label, data] of Object.entries(DATASETS)) {
       await expect(page.getByText('Nutrition log')).toBeVisible();
       await expect(page.getByText('Water log')).toBeVisible();
       await page.getByRole('button', { name: /Import/ }).first().click();
-      await expect(page.getByText(/Import from ZIP/)).toBeVisible();
+      await expect(page.getByRole('button', { name: /Import from ZIP/ })).toBeVisible();
       expect(errors).toEqual([]);
     });
 
