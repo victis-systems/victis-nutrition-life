@@ -116,7 +116,7 @@ if (step === "seed") {
     }
   } else {
     await sleep(1500);
-    out("draft", await evaluate(`Array.from(document.querySelectorAll("textarea,input")).some((i) => i.value === ${JSON.stringify(DRAFT)}) ? "kept" : "lost"`));
+    out("draft", await evaluate(`Array.from(document.querySelectorAll("textarea,input")).some((i) => i.value === ${JSON.stringify(DRAFT)}) ? "kept" : "lost (a kept draft is " + (localStorage.getItem("victis_android_drafts") ? "still waiting" : "not there") + ")"`));
   }
 }
 ws.close();

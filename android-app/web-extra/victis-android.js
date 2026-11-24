@@ -332,22 +332,39 @@
     try { saved = JSON.parse(localStorage.getItem(DRAFTS) || "null"); } catch (e) { saved = null; }
     if (saved && saved.f && Date.now() - saved.t < DRAFT_MAX_AGE) {
       var pending = saved.f;
+      // A page can draw a box, then draw it again a moment later (for
+      // example once its data has loaded), so a draft is offered to matching
+      // empty boxes for a few seconds before it counts as put back. A box the
+      // person empties after that is left empty.
+      var GRACE = 15000;
+      var filledAt = {};
+      var filledEls = new WeakSet();
       var putBack = function () {
-        var left = 0;
+        var now = Date.now();
+        var used = {};
         var boxes = document.querySelectorAll("textarea,input");
         for (var i = 0; i < boxes.length; i++) {
           var el = boxes[i];
-          if (!isTextBox(el) || el.value) continue;
+          if (!isTextBox(el) || el.value || filledEls.has(el)) continue;
           var k = draftKey(el);
           var list = k && pending[k];
-          if (!list || !list.length) continue;
+          if (!list) continue;
+          var n = used[k] || 0;
+          if (n >= list.length) continue;
+          used[k] = n + 1;
           var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-          Object.getOwnPropertyDescriptor(proto, "value").set.call(el, list.shift());
+          Object.getOwnPropertyDescriptor(proto, "value").set.call(el, list[n]);
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
+          filledEls.add(el);
           typed.add(el);
+          if (!filledAt[k]) filledAt[k] = now;
         }
-        for (var key in pending) left += pending[key].length;
+        var left = 0;
+        for (var key in pending) {
+          if (filledAt[key] && now - filledAt[key] > GRACE) delete pending[key];
+          else left++;
+        }
         try {
           if (left) localStorage.setItem(DRAFTS, JSON.stringify({ t: saved.t, f: pending }));
           else localStorage.removeItem(DRAFTS);
@@ -358,7 +375,8 @@
         if (!putBack()) return;
         var mo = new MutationObserver(function () { if (!putBack()) mo.disconnect(); });
         mo.observe(document.documentElement, { childList: true, subtree: true });
-        setTimeout(function () { mo.disconnect(); }, DRAFT_MAX_AGE);
+        var tidy = setInterval(function () { if (!putBack()) { mo.disconnect(); clearInterval(tidy); } }, GRACE);
+        setTimeout(function () { mo.disconnect(); clearInterval(tidy); }, DRAFT_MAX_AGE);
       };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
       else watch();
