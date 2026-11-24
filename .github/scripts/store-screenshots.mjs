@@ -43,10 +43,10 @@ const helpers = `window.__shot = {
   find(text, nth) {
     const all = Array.from(document.querySelectorAll("button,a,[role=button],div,span,label,h1,h2,h3,p"));
     // innerText follows CSS text-transform, so compare without case.
-    const norm = (t) => (t || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const norm = (t) => (t || "").replace(/\\s+/g, " ").trim().toLowerCase();
     const want = norm(text);
     // Labels often start with an emoji ("📝 Session Notes"), so also try without it.
-    const bare = (t) => norm(t).replace(/^[^\p{L}\p{N}]+/u, "");
+    const bare = (t) => norm(t).replace(/^[^\\p{L}\\p{N}]+/u, "");
     const tries = [
       (el) => norm(el.innerText) === want,
       (el) => bare(el.innerText) === want,
