@@ -29,7 +29,7 @@ module.exports = {
     return {
       local: { vs_welcome_seen: "1" },
       storage: {
-        ft_profile: { gender: "female", heightIn: "66", startWeight: "186", metric: false, goalWeight: "165", goalBF: "", birthdate: "1991-04-12", manualAge: "" },
+        ft_profile: { gender: "female", heightIn: "66", startWeight: "186", metric: false, goalWeight: "165", goalBF: "", calGoal: "1900", birthdate: "1991-04-12", manualAge: "" },
         ft_nutrition_log: log,
         ft_water: [
           { date: day(0), amount: 16, id: 1 },
