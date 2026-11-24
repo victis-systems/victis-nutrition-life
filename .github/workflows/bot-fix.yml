@@ -89,6 +89,7 @@ jobs:
     permissions:
       contents: read
       issues: read
+      id-token: write # the Claude action asks for it at start-up; this job still can't write
     strategy:
       max-parallel: 1
       fail-fast: false
