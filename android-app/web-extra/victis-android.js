@@ -10,6 +10,9 @@
  *    never sits under them.
  * 4. Back button hook: the page can listen for "victisandroidback" and call
  *    preventDefault() to handle back itself (for example to close a sheet).
+ * 5. Fingerprint unlock: where the app includes the VictisBiometric plugin,
+ *    the page's passkey prompt is answered by Android's own fingerprint
+ *    prompt, because the WebView has no passkey support.
  */
 (function () {
   "use strict";
@@ -171,4 +174,42 @@
     window.dispatchEvent(ev);
     return ev.defaultPrevented;
   };
+  // ---- 5. Fingerprint unlock -------------------------------------------------
+  try {
+    var hasBiometric = function () {
+      var cap = window.Capacitor;
+      return !!(cap && typeof cap.isPluginAvailable === "function" && cap.isPluginAvailable("VictisBiometric") &&
+        typeof cap.nativePromise === "function");
+    };
+    if (hasBiometric()) {
+      var PKC = window.PublicKeyCredential || function PublicKeyCredential() {};
+      PKC.isUserVerifyingPlatformAuthenticatorAvailable = function () {
+        return window.Capacitor.nativePromise("VictisBiometric", "isAvailable", {})
+          .then(function (r) { return !!(r && r.available); })
+          .catch(function () { return false; });
+      };
+      window.PublicKeyCredential = PKC;
+      var creds = navigator.credentials || {};
+      var origGet = typeof creds.get === "function" ? creds.get.bind(creds) : null;
+      var bioGet = function (opts) {
+        if (opts && opts.publicKey) {
+          return window.Capacitor.nativePromise("VictisBiometric", "authenticate", {}).then(function () {
+            return { type: "public-key", id: "android-biometric" };
+          }, function () {
+            throw new DOMException("Not allowed", "NotAllowedError");
+          });
+        }
+        return origGet ? origGet(opts) : Promise.resolve(null);
+      };
+      if (navigator.credentials) {
+        try { navigator.credentials.get = bioGet; } catch (e) { /* ignore */ }
+      }
+      if (!navigator.credentials || navigator.credentials.get !== bioGet) {
+        Object.defineProperty(navigator, "credentials", {
+          configurable: true,
+          value: { get: bioGet, create: creds.create ? creds.create.bind(creds) : undefined, store: creds.store ? creds.store.bind(creds) : undefined }
+        });
+      }
+    }
+  } catch (e) { /* ignore */ }
 })();

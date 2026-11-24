@@ -54,9 +54,19 @@ jobs:
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
           "$AAPT2" dump permissions "$APK" | tee permissions.txt
           # AndroidX adds one app-internal, signature-only permission for its own
-          # broadcast receivers; it gives the app no access to anything.
-          if grep "uses-permission" permissions.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
-            echo "::error::The APK asks for a permission. This app should ask for none."
+          # broadcast receivers; it gives the app no access to anything. Any
+          # other permission must be listed in android-app/allowed-permissions.txt.
+          ALLOWED=android-app/allowed-permissions.txt
+          [ -f "$ALLOWED" ] || : > "$ALLOWED.none"
+          extra=$(grep "uses-permission" permissions.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" \
+            | grep -v -F -f "$( [ -f "$ALLOWED" ] && echo "$ALLOWED" || echo "$ALLOWED.none" )" || true)
+          if [ -n "$extra" ]; then
+            echo "$extra"
+            echo "::error::The APK asks for a permission that isn't in android-app/allowed-permissions.txt."
+            exit 1
+          fi
+          if grep -q "android.permission.INTERNET" permissions.txt; then
+            echo "::error::The APK asks for internet access. These apps must work with none."
             exit 1
           fi
           "$AAPT2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"
