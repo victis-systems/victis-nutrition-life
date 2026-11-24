@@ -25,7 +25,10 @@ bash .github/bot/labels.sh
 if [[ $# -gt 0 ]]; then
   issues=("$@")
 else
-  mapfile -t issues < <(gh issue list --state open --label from-user --limit 50 --json number,labels \
+  issues=()
+  while read -r n; do
+    [[ -n "$n" ]] && issues+=("$n")
+  done < <(gh issue list --state open --label from-user --limit 50 --json number,labels \
     --jq '.[] | select([.labels[].name] | index("bot-tried") | not) | .number' | sort -n | head -n "$max")
 fi
 

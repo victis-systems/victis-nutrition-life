@@ -38,6 +38,16 @@ jobs:
           git config user.name "victis-fix-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B "$BRANCH" "origin/$BASE"
+          # Close bot pull requests whose issue is already closed, for example after a
+          # squash merge of last week's bundle.
+          gh pr list --state open --label bot-fix-pr --limit 50 --json number,body \
+            --jq '.[] | "\(.number) \(.body | capture("Fixes #(?<n>[0-9]+)").n // "")"' |
+          while read -r pr issue; do
+            [ -n "$issue" ] || continue
+            if [ "$(gh issue view "$issue" --json state --jq .state)" = "CLOSED" ]; then
+              gh pr close "$pr" --comment "Issue #$issue is closed, so this fix is done or no longer needed." --delete-branch
+            fi
+          done
           prs="$(gh pr list --state open --label bot-fix-pr --limit 50 --json number,headRefName,labels \
             --jq '.[] | select([.labels[].name] | index("tests-failed") | not) | select(.headRefName | startswith("bot/")) | "\(.number) \(.headRefName)"' | sort -n)"
           included=""; skipped=""
