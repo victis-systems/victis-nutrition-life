@@ -31,6 +31,14 @@ for i in 1 2 3; do
   if [ -n "$b" ]; then set -- $(echo "$b" | tr '[],' '   '); adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); else adb shell input keyevent KEYCODE_BACK; fi
   echo "Dismissed a system 'isn't responding' dialog."
 done
+# Set the status bar again now that the app is up (SystemUI can miss the
+# first round while the emulator is still busy).
+demo enter
+demo clock -e hhmm 0941
+demo battery -e level 100 -e plugged false
+demo network -e wifi show -e level 4
+demo network -e mobile show -e datatype none -e level 4
+demo notifications -e visible false
 PID=$(adb shell pidof "$PKG" | tr -d '\r')
 SOCK=$(adb shell cat /proc/net/unix | tr -d '\r' | grep -o "webview_devtools_remote_$PID" | head -1)
 [ -n "$SOCK" ] || { echo "::error::No WebView debug socket for $PKG"; exit 1; }

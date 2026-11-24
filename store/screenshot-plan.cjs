@@ -42,7 +42,10 @@ module.exports = {
   },
   shots: [
     { name: "today", steps: [{ top: true }] },
-    { name: "today-more", steps: [{ scroll: 900 }] },
-    { name: "today-end", steps: [{ scroll: 900 }] }
+    { name: "log-a-meal", steps: [{ type: "e.g. 6oz sweet potato", text: "2 scrambled eggs, wheat toast and an orange" }, { scrollTo: "2 scrambled eggs" }, { scroll: -400 }] },
+    { name: "todays-log", steps: [{ click: "Show today's food log", wait: 1800 }, { scrollTo: "Hide today's food log" }, { scroll: -200 }] },
+    { name: "todays-log-more", steps: [{ scroll: 700 }] },
+    { name: "settings", steps: [{ top: true }, { click: "\u2699", wait: 1800 }] },
+    { name: "privacy", steps: [{ click: "Privacy", wait: 1500 }] }
   ]
 };

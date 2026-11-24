@@ -42,8 +42,11 @@ const helpers = `window.__shot = {
   visible(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; },
   find(text, nth) {
     const all = Array.from(document.querySelectorAll("button,a,[role=button],div,span,label,h1,h2,h3,p"));
-    const hits = all.filter((el) => this.visible(el) && (el.innerText || "").trim() === text);
-    const loose = hits.length ? hits : all.filter((el) => this.visible(el) && (el.innerText || "").trim().startsWith(text));
+    // innerText follows CSS text-transform, so compare without case.
+    const norm = (t) => (t || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const want = norm(text);
+    const hits = all.filter((el) => this.visible(el) && norm(el.innerText) === want);
+    const loose = hits.length ? hits : all.filter((el) => this.visible(el) && norm(el.innerText).startsWith(want));
     // The innermost match is the element the words are on.
     const inner = loose.filter((el) => !loose.some((o) => o !== el && el.contains(o)));
     return (nth === "last" ? inner[inner.length - 1] : inner[0]) || null;
@@ -67,6 +70,25 @@ const helpers = `window.__shot = {
     boxes.forEach((el) => { el.scrollTop += px; });
     return "scrolled " + px;
   },
+  type(placeholder, value) {
+    const el = Array.from(document.querySelectorAll("input,textarea")).find((i) => this.visible(i) && (i.placeholder || "").includes(placeholder));
+    if (!el) return "no field: " + placeholder;
+    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return "typed into: " + placeholder;
+  },
+  dismiss(labels) {
+    let n = 0;
+    for (let i = 0; i < 8; i++) {
+      const label = labels.find((l) => this.find(l));
+      if (!label) break;
+      this.click(label);
+      n++;
+    }
+    return n;
+  },
   top() { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((el) => { if (el.scrollTop) el.scrollTop = 0; }); return "top"; }
 }; true`;
 
@@ -80,15 +102,24 @@ console.log("Seeded:", seed);
 await evaluate("location.reload(); true");
 await sleep(plan.settleMs || 9000);
 
+const step_dismissAfter = (shot) => shot.keepPopups !== true;
 let n = 0;
 for (const shot of plan.shots) {
   n++;
   await evaluate(helpers);
+  // Close pop-ups such as a new badge before each shot.
+  for (let i = 0; i < 4; i++) {
+    const closed = await evaluate(`__shot.dismiss(${JSON.stringify(plan.dismiss || ["I earned this"])})`);
+    if (!closed) break;
+    console.log(`  [${shot.name}] closed ${closed} pop-up(s)`);
+    await sleep(1200);
+  }
   for (const step of shot.steps || []) {
     let out;
     if (step.click) out = await evaluate(`__shot.click(${JSON.stringify(step.click)}, ${JSON.stringify(step.nth || "first")})`);
     else if (step.scrollTo) out = await evaluate(`__shot.scrollTo(${JSON.stringify(step.scrollTo)})`);
     else if (step.scroll) out = await evaluate(`__shot.scroll(${Number(step.scroll)})`);
+    else if (step.type) out = await evaluate(`__shot.type(${JSON.stringify(step.type)}, ${JSON.stringify(step.text || "")})`);
     else if (step.top) out = await evaluate(`__shot.top()`);
     else if (step.eval) out = await evaluate(step.eval);
     else if (step.back) { execSync("adb shell input keyevent KEYCODE_BACK"); out = "back"; }
@@ -96,6 +127,7 @@ for (const shot of plan.shots) {
     await sleep(step.wait || 1200);
   }
   await sleep(shot.wait || 1500);
+  if (step_dismissAfter(shot)) await evaluate(`__shot.dismiss(${JSON.stringify(plan.dismiss || ["I earned this"])})`);
   const file = `store/screenshots/${String(n).padStart(2, "0")}-${shot.name}.png`;
   writeFileSync(file, execSync("adb exec-out screencap -p", { maxBuffer: 64 * 1024 * 1024 }));
   const text = await evaluate("document.body.innerText.replace(/\\s+/g, ' ').slice(0, 500)");
