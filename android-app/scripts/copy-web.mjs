@@ -4,7 +4,7 @@
 // copy in www/ gets one extra <script> tag (victis-android.js) right after the
 // viewport tag, and the cdnjs libraries the page loads are copied in from
 // node_modules so the app needs no internet access.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,16 @@ for (const f of files) {
 for (const f of optional) {
   const src = join(repoDir, f);
   if (existsSync(src)) cpSync(src, join(www, f));
+}
+// Any other script, stylesheet or data file the page keeps next to
+// index.html (for example a local jszip.min.js) comes along too.
+const skip = new Set(["sw.js", "package.json", "package-lock.json"]);
+for (const f of readdirSync(repoDir)) {
+  if (skip.has(f) || existsSync(join(www, f))) continue;
+  if (!/\.(js|mjs|css|json)$/i.test(f)) continue;
+  if (!statSync(join(repoDir, f)).isFile()) continue;
+  cpSync(join(repoDir, f), join(www, f));
+  console.log("copy-web: also copied " + f);
 }
 
 // Inject the Android glue script right after the viewport meta tag, before any
