@@ -1,0 +1,124 @@
+# Fix bot: when a bug report arrives (label "from-user"), Claude looks for the cause and
+# writes a fix. A script then checks the change and opens a pull request.
+# Add the "bot-fix" label to any issue to have the bot try it (again).
+# Every Monday it also picks up reports that waited because of the weekly limit.
+# Needs the ANTHROPIC_API_KEY repository secret. See BOT-SETUP.md.
+name: Fix bot
+
+on:
+  issues:
+    types: [opened, labeled]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC, before the weekly bundle
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to fix
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  pick:
+    # Set the repository variable BOT_MODE to "local" to stop this workflow and run the
+    # bot on your own computer instead (.github/bot/run-local.sh).
+    if: >-
+      vars.BOT_MODE != 'local' && (
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'from-user')) ||
+      (github.event.action == 'labeled' && github.event.label.name == 'bot-fix'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      issues: ${{ steps.pick.outputs.issues }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Pick reports within the weekly limit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKLY_CAP: ${{ vars.BOT_WEEKLY_CAP || '3' }}
+          EVENT: ${{ github.event_name }}
+          EVENT_ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'bot-fix' }}
+        run: |
+          bash .github/bot/labels.sh
+          if [ "$EVENT" = "schedule" ]; then
+            candidates="$(gh issue list --state open --label from-user --limit 100 --json number,labels \
+              --jq '.[] | select([.labels[].name] | index("bot-tried") | not) | .number' | sort -n)"
+          else
+            candidates="$EVENT_ISSUE"
+          fi
+          since="$(date -u -d '7 days ago' +%Y-%m-%d)"
+          used="$(gh issue list --state all --label bot-tried --search "updated:>=$since" --limit 200 --json number --jq length)"
+          picked=()
+          for n in $candidates; do
+            state="$(gh issue view "$n" --json state --jq .state)"
+            tried="$(gh issue view "$n" --json labels --jq '[.labels[].name] | index("bot-tried") != null')"
+            [ "$state" = "OPEN" ] || continue
+            if [ "$tried" = "true" ] && [ "$MANUAL" != "true" ]; then continue; fi
+            if [ "$used" -ge "$WEEKLY_CAP" ]; then
+              if [ "$EVENT" != "schedule" ]; then
+                gh issue comment "$n" --body "The fix bot has used this week's limit of $WEEKLY_CAP tries, so it will pick this up on Monday. To raise the limit, change the BOT_WEEKLY_CAP repository variable."
+              fi
+              continue
+            fi
+            gh issue edit "$n" --add-label bot-tried >/dev/null
+            picked+=("$n")
+            used=$((used + 1))
+          done
+          json="$(printf '%s\n' "${picked[@]}" | jq -R 'select(length > 0) | tonumber' | jq -sc .)"
+          echo "issues=$json" >> "$GITHUB_OUTPUT"
+          echo "Picked: $json"
+
+  fix:
+    needs: pick
+    if: needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    env:
+      ISSUE: ${{ matrix.issue }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Gather the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/bot/prepare.sh "$ISSUE"
+
+      - name: Claude looks for the fix
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: >-
+            Read .github/bot/fix-prompt.md and follow it exactly. The bug report is in
+            .bot-input/issue.md. Write your result to .bot-input/result.md.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 40
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git diff:*),Bash(git status:*)"
+            --disallowedTools "WebFetch,WebSearch"
+
+      - name: Check the change and open a pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          BASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+        run: bash .github/bot/finish.sh "$ISSUE"
