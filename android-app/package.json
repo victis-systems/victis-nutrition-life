@@ -12,8 +12,6 @@
     "@capacitor/core": "8.6.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.2",
-    "jszip": "3.10.1",
-    "xlsx": "0.18.5"
+    "@capacitor/cli": "8.6.2"
   }
 }

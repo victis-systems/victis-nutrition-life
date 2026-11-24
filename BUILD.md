@@ -67,7 +67,7 @@ Before each new upload, raise `versionCode` (by 1) and `versionName` in `android
 
 ## How the Android app differs from the website
 
-- **No internet at all.** JSZip and SheetJS, which the website loads from cdnjs, are copied into the app from `node_modules`. If `index.html` ever loads another cdnjs library, `npm run sync` stops and says which one to add.
+- **No internet at all.** The page's own `jszip.min.js` (backups) and `xlsx.full.min.js` (the Excel export) sit next to `index.html` and are copied into the app with it, so nothing is downloaded. If `index.html` ever loads a library from cdnjs, `npm run sync` stops and says so.
 - **Saving files.** Backups and exports open Android's "Save to" screen, so people choose where the file goes. Importing a backup uses Android's file picker.
 - **Links** (videos, the donation page) open in the phone's browser.
 - **Data** is kept in the app's private storage on the phone. Google cloud backup is turned off for the app, so nothing leaves the phone. A direct phone-to-phone transfer when setting up a new phone still carries it over. Data from the website does not move into the app on its own: use the app's backup export and import.

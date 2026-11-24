@@ -20,10 +20,10 @@ const files = ["index.html", "manifest.json", "icon-192.png", "icon-512.png", "i
 const optional = ["foods.json"];
 
 // Every cdnjs library the page can load, and where its copy comes from.
-const vendored = {
-  "jszip/3.10.1/jszip.min.js": "node_modules/jszip/dist/jszip.min.js",
-  "xlsx/0.18.5/xlsx.full.min.js": "node_modules/xlsx/dist/xlsx.full.min.js",
-};
+// Nutrition Life's page loads none: its own jszip.min.js and
+// xlsx.full.min.js sit next to index.html and are copied in above. The
+// check below still stops the build if a cdnjs library appears.
+const vendored = {};
 
 function fail(msg) {
   console.error("copy-web: " + msg);

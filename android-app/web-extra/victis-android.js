@@ -8,11 +8,9 @@
  *    "Save to" screen, because Android's WebView ignores <a download>.
  * 3. The status bar and navigation bar are kept outside the page, so content
  *    never sits under them.
- * 4. Back button hook: the page can listen for "victisandroidback" and call
- *    preventDefault() to handle back itself (for example to close a sheet).
- * 5. Fingerprint unlock: where the app includes the VictisBiometric plugin,
- *    the page's passkey prompt is answered by Android's own fingerprint
- *    prompt, because the WebView has no passkey support.
+ * 4. Back button hook: the page's own back function (Budget Life's
+ *    window.budgetLifeBack) closes the top screen first; the page can also
+ *    listen for "victisandroidback" and call preventDefault().
  * 6. Voice entry through the phone's own on-device speech recogniser.
  * 7. Unsaved typing survives Android closing the app in the background.
  * 8. TalkBack names for buttons that show only a symbol.
@@ -173,48 +171,16 @@
 
   // ---- 4. Back button hook ---------------------------------------------------
   window.__victisAndroidBack = function () {
+    // The page's own back function closes an open sheet or screen and says
+    // whether it did.
+    var pageBack = window.budgetLifeBack;
+    if (typeof pageBack === "function") {
+      try { if (pageBack() === true) return true; } catch (e) { /* ignore */ }
+    }
     var ev = new CustomEvent("victisandroidback", { cancelable: true });
     window.dispatchEvent(ev);
     return ev.defaultPrevented;
   };
-  // ---- 5. Fingerprint unlock -------------------------------------------------
-  try {
-    var hasBiometric = function () {
-      var cap = window.Capacitor;
-      return !!(cap && typeof cap.isPluginAvailable === "function" && cap.isPluginAvailable("VictisBiometric") &&
-        typeof cap.nativePromise === "function");
-    };
-    if (hasBiometric()) {
-      var PKC = window.PublicKeyCredential || function PublicKeyCredential() {};
-      PKC.isUserVerifyingPlatformAuthenticatorAvailable = function () {
-        return window.Capacitor.nativePromise("VictisBiometric", "isAvailable", {})
-          .then(function (r) { return !!(r && r.available); })
-          .catch(function () { return false; });
-      };
-      window.PublicKeyCredential = PKC;
-      var creds = navigator.credentials || {};
-      var origGet = typeof creds.get === "function" ? creds.get.bind(creds) : null;
-      var bioGet = function (opts) {
-        if (opts && opts.publicKey) {
-          return window.Capacitor.nativePromise("VictisBiometric", "authenticate", {}).then(function () {
-            return { type: "public-key", id: "android-biometric" };
-          }, function () {
-            throw new DOMException("Not allowed", "NotAllowedError");
-          });
-        }
-        return origGet ? origGet(opts) : Promise.resolve(null);
-      };
-      if (navigator.credentials) {
-        try { navigator.credentials.get = bioGet; } catch (e) { /* ignore */ }
-      }
-      if (!navigator.credentials || navigator.credentials.get !== bioGet) {
-        Object.defineProperty(navigator, "credentials", {
-          configurable: true,
-          value: { get: bioGet, create: creds.create ? creds.create.bind(creds) : undefined, store: creds.store ? creds.store.bind(creds) : undefined }
-        });
-      }
-    }
-  } catch (e) { /* ignore */ }
   // ---- 6. Voice entry ---------------------------------------------------------
   // Android's WebView has no Web Speech API. When the app ships the
   // VictisSpeech plugin, give the page a small SpeechRecognition that hands
