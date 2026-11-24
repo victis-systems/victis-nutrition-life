@@ -33,6 +33,10 @@ Run `npm run sync` again whenever `index.html` changes, so the app gets the new 
 
 GitHub also checks every pull request (the "Android debug build" check). It builds a debug APK and an unsigned release bundle, checks the app asks for no permissions beyond the microphone (listed in `android-app/allowed-permissions.txt`) and never internet, then opens the APK on an emulator to check the page loads and that Back sends the app to the background. The APK, a screenshot and the log are attached to that run under Artifacts.
 
+## Store screenshots
+
+`.github/workflows/store-screenshots.yml` opens the debug app on a phone-size emulator (1080x1920), loads the made-up sample data from `store/screenshot-plan.cjs`, takes each shot listed there and commits the PNGs to `store/screenshots/` on the same branch. It runs when the latest commit changes that plan or the scripts in `.github/scripts/store-screenshots.*`, or by hand from the Actions tab. A commit that only swaps PNGs doesn't start a run, so a shot you put back by hand stays. GitHub lists the checks for the bot's own commit as waiting for approval; they can be ignored. Nothing in `store/` ships in the app.
+
 ## Build a signed release for Google Play
 
 Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.keystore` and `keystore.properties` are already ignored by git.
@@ -84,3 +88,4 @@ Before each new upload, raise `versionCode` (by 1) and `versionName` in `android
 - `android-app/web-extra/victis-android.js`: the small Android-only script described above.
 - `android-app/android/`: the Android Studio project. The approved icons are in `app/src/main/res/`.
 - `.github/workflows/android-debug.yml`: the debug build check.
+- `.github/workflows/store-screenshots.yml` and `store/screenshot-plan.cjs`: the Play Store screenshots.
