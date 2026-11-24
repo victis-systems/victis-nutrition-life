@@ -63,3 +63,8 @@ desktop.ini
 # Old versions stay on the local drive
 archived/
 recently_built/
+
+# Test output
+test-results/
+playwright-report/
+blob-report/

@@ -1,0 +1,12 @@
+{
+  "name": "victis-nutrition-life-tests",
+  "private": true,
+  "description": "Browser tests for Nutrition Life. Not part of the app; nothing here ships.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "jszip": "3.10.1"
+  }
+}
