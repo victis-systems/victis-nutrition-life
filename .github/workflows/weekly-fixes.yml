@@ -80,7 +80,7 @@ jobs:
             done
             if [ -n "$SKIPPED" ]; then
               echo
-              echo "Held back because they clash with another fix this week:$(for n in $SKIPPED; do printf ' #%s' "$n"; done). They'll be tried again next week."
+              echo "Held back because they clash with another fix this week:$(for n in $SKIPPED; do printf ' #%s' "$n"; done). Once this one is merged, add the bot-fix label to their issues and the bot will redo them on top of it."
             fi
           } > /tmp/weekly-body.md
           if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
