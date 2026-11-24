@@ -11,7 +11,7 @@ rm -f store/screenshots/*.png
 adb shell wm size 1080x1920
 adb shell wm density 420
 adb shell settings put global sysui_demo_allowed 1
-demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" | tail -1; }
 demo enter
 demo clock -e hhmm 0941
 demo battery -e level 100 -e plugged false

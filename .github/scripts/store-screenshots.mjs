@@ -45,8 +45,15 @@ const helpers = `window.__shot = {
     // innerText follows CSS text-transform, so compare without case.
     const norm = (t) => (t || "").replace(/\s+/g, " ").trim().toLowerCase();
     const want = norm(text);
-    const hits = all.filter((el) => this.visible(el) && norm(el.innerText) === want);
-    const loose = hits.length ? hits : all.filter((el) => this.visible(el) && norm(el.innerText).startsWith(want));
+    // Labels often start with an emoji ("📝 Session Notes"), so also try without it.
+    const bare = (t) => norm(t).replace(/^[^\p{L}\p{N}]+/u, "");
+    const tries = [
+      (el) => norm(el.innerText) === want,
+      (el) => bare(el.innerText) === want,
+      (el) => bare(el.innerText).startsWith(want),
+    ];
+    let loose = [];
+    for (const t of tries) { loose = all.filter((el) => this.visible(el) && t(el)); if (loose.length) break; }
     // The innermost match is the element the words are on.
     const inner = loose.filter((el) => !loose.some((o) => o !== el && el.contains(o)));
     return (nth === "last" ? inner[inner.length - 1] : inner[0]) || null;
