@@ -4,7 +4,7 @@
 //   node device-checks.mjs state    print what is saved and whether the marker is still there
 //   node device-checks.mjs a11y     list tap targets under 48dp and controls TalkBack has no name for
 //   node device-checks.mjs layout   check nothing runs off the side of the screen
-//   node device-checks.mjs type     type a draft into the first text box, without saving it
+//   node device-checks.mjs type     type a draft into the first empty text box, without saving it
 //   node device-checks.mjs draft    check whether that draft is still there
 // Debug builds only. Nothing here changes the app.
 import { createRequire } from "node:module";
@@ -24,6 +24,11 @@ ws.onmessage = (m) => {
   const msg = JSON.parse(typeof m.data === "string" ? m.data : m.data.toString());
   if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
 };
+const send = (method, params) => new Promise((res) => {
+  const id = nextId++;
+  waiting.set(id, res);
+  ws.send(JSON.stringify({ id, method, params }));
+});
 const evaluate = (expression) => new Promise((res) => {
   const id = nextId++;
   waiting.set(id, (r) => {
@@ -37,6 +42,7 @@ const out = (label, v) => console.log(`[${step}] ${label}: ${typeof v === "strin
 const data = plan.seed();
 const keys = Object.keys(data.storage || {});
 const DRAFT = "unsaved draft check 4711";
+const draftTab = process.env.DRAFT_TAB || "";
 
 if (step === "seed") {
   out("seeded", await evaluate(`(async () => {
@@ -89,18 +95,29 @@ if (step === "seed") {
     const outer = over.filter((el) => !over.some((o) => o !== el && o.contains(el)));
     return { viewportWidth: w, pageWidth: document.documentElement.scrollWidth, sidewaysScroll: document.documentElement.scrollWidth > w + 2, elementsPastRightEdge: over.length, examples: outer.slice(0, 6).map((el) => (el.innerText || el.tagName).replace(/\\s+/g, " ").slice(0, 40) + " (right " + Math.round(el.getBoundingClientRect().right) + ")"), bodyFontPx: getComputedStyle(document.body).fontSize, devicePixelRatio };
   })()`));
-} else if (step === "type") {
-  out("typed", await evaluate(`(() => {
-    const el = Array.from(document.querySelectorAll("textarea,input[type=text],input:not([type])")).find((i) => { const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-    if (!el) return "no text box on screen";
-    el.focus();
-    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${JSON.stringify(DRAFT)});
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    return "into " + (el.placeholder || el.tagName).slice(0, 40);
-  })()`));
-} else if (step === "draft") {
-  out("draft", await evaluate(`Array.from(document.querySelectorAll("textarea,input")).some((i) => i.value === ${JSON.stringify(DRAFT)}) ? "kept" : "lost"`));
+} else if (step === "type" || step === "draft") {
+  // Some apps have no text box on the first screen; draftTab names a tab
+  // or button that opens one (set as DRAFT_TAB in the workflow).
+  const findBox = `Array.from(document.querySelectorAll("textarea,input[type=text],input:not([type])")).find((i) => { const r = i.getBoundingClientRect(); return !i.value && r.width > 0 && r.height > 0; })`;
+  const openTab = async () => {
+    if (!draftTab || await evaluate(`!!${findBox}`)) return;
+    await evaluate(`(() => { const want = ${JSON.stringify(draftTab.toLowerCase())}; const el = Array.from(document.querySelectorAll("button,[role=button],a")).filter((b) => (b.innerText || "").replace(/\\s+/g, " ").trim().toLowerCase().replace(/^[^\\p{L}\\p{N}]+/u, "") === want).pop(); if (el) el.click(); return !!el; })()`);
+    await sleep(2000);
+  };
+  await openTab();
+  if (step === "type") {
+    const where = await evaluate(`(() => { const el = ${findBox}; if (!el) return ""; el.scrollIntoView({ block: "center" }); el.focus(); return (el.placeholder || el.getAttribute("aria-label") || el.tagName).slice(0, 40); })()`);
+    if (!where) out("typed", "no text box on screen");
+    else {
+      // Typed like a person would, so the page sees real key input.
+      await send("Input.insertText", { text: DRAFT });
+      await sleep(500);
+      out("typed", "into " + where);
+    }
+  } else {
+    await sleep(1500);
+    out("draft", await evaluate(`Array.from(document.querySelectorAll("textarea,input")).some((i) => i.value === ${JSON.stringify(DRAFT)}) ? "kept" : "lost"`));
+  }
 }
 ws.close();
 process.exit(0);

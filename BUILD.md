@@ -37,6 +37,10 @@ GitHub also checks every pull request (the "Android debug build" check). It buil
 
 `.github/workflows/store-screenshots.yml` opens the debug app on a phone-size emulator (1080x1920), loads the made-up sample data from `store/screenshot-plan.cjs`, takes each shot listed there and commits the PNGs to `store/screenshots/` on the same branch. It runs when the latest commit changes that plan or the scripts in `.github/scripts/store-screenshots.*`, or by hand from the Actions tab. A commit that only swaps PNGs doesn't start a run, so a shot you put back by hand stays. GitHub lists the checks for the bot's own commit as waiting for approval; they can be ignored. Nothing in `store/` ships in the app.
 
+## Device checks
+
+`.github/workflows/device-checks.yml` installs the debug app on an emulator with the same made-up sample data and prints its findings to the job log: tap targets smaller than 48dp and buttons TalkBack has no name for, the layout at 200% font size, whether data survives rotating the phone and switching dark mode, whether unsaved typing survives Android closing the app in the background, and whether data survives installing over the existing install. It runs when those checks or `android-app/web-extra/` change, or by hand from the Actions tab. It commits nothing.
+
 ## Build a signed release for Google Play
 
 Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.keystore` and `keystore.properties` are already ignored by git.
@@ -68,6 +72,8 @@ Before each new upload, raise `versionCode` (by 1) and `versionName` in `android
 - **Links** (videos, the donation page) open in the phone's browser.
 - **Data** is kept in the app's private storage on the phone. Google cloud backup is turned off for the app, so nothing leaves the phone. A direct phone-to-phone transfer when setting up a new phone still carries it over. Data from the website does not move into the app on its own: use the app's backup export and import.
 - **Back button.** It goes back if there is somewhere to go back to, and otherwise sends the app to the background. The page can handle it first by listening for the `victisandroidback` event and calling `preventDefault()`.
+- **Unsaved typing.** Android may close the app while it is in the background. Whatever the person had typed and not saved yet is kept on the phone when the app goes to the background and put back into the same box when the app opens again (password and PIN boxes excepted; a draft is dropped after six hours).
+- **TalkBack.** Buttons that show only a symbol (the gear, the bin, a cross) get a spoken name such as "Settings", "Delete" or "Close". Proper labels in `index.html` would be better; this covers the gap.
 - **The mic button uses the phone's own on-device speech recognition.** Android's WebView has no speech recognition, so `SpeechPlugin.java` does it natively and `victis-android.js` points the page's mic code at it. Android asks for the microphone the first time the button is tapped. It only uses on-device recognition (Android 12 and newer), so audio never leaves the phone. On a phone without it, the button says voice entry isn't available and records nothing.
 - The website's service worker (`sw.js`) is not used in the app.
 
@@ -88,6 +94,7 @@ Before each new upload, raise `versionCode` (by 1) and `versionName` in `android
 - `android-app/capacitor.config.json`: app ID, name and Capacitor settings.
 - `android-app/scripts/copy-web.mjs`: copies the web app into `android-app/www/` and adds `web-extra/victis-android.js`.
 - `android-app/web-extra/victis-android.js`: the small Android-only script described above.
+- `.github/workflows/device-checks.yml` and `.github/scripts/device-checks.*`: the device checks above.
 - `android-app/android/`: the Android Studio project. The approved icons are in `app/src/main/res/`.
 - `.github/workflows/android-debug.yml`: the debug build check.
 - `.github/workflows/store-screenshots.yml` and `store/screenshot-plan.cjs`: the Play Store screenshots.

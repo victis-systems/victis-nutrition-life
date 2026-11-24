@@ -13,6 +13,9 @@
  * 5. Fingerprint unlock: where the app includes the VictisBiometric plugin,
  *    the page's passkey prompt is answered by Android's own fingerprint
  *    prompt, because the WebView has no passkey support.
+ * 6. Voice entry through the phone's own on-device speech recogniser.
+ * 7. Unsaved typing survives Android closing the app in the background.
+ * 8. TalkBack names for buttons that show only a symbol.
  */
 (function () {
   "use strict";
@@ -272,5 +275,136 @@
       };
       window.SpeechRecognition = VictisSpeechRecognition;
     }
+  } catch (e) { /* ignore */ }
+  // ---- 7. Unsaved typing survives the app being closed in the background ---
+  // Android may end the app while it sits in the background, and the page
+  // then starts fresh, so a half-typed note would be gone. When the app goes
+  // to the background, what the person typed (and has not saved) is kept on
+  // the phone, and put back into the same box when it shows up again. Only
+  // boxes the person typed in are kept, never a password or PIN box, and a
+  // kept draft is dropped after six hours or once it has been put back.
+  try {
+    var DRAFTS = "victis_android_drafts";
+    var DRAFT_MAX_AGE = 6 * 60 * 60 * 1000;
+    var typed = new Set();
+    var isTextBox = function (el) {
+      if (!el || !el.tagName) return false;
+      if (el.tagName === "TEXTAREA") return true;
+      if (el.tagName !== "INPUT") return false;
+      var t = (el.getAttribute("type") || "text").toLowerCase();
+      if (["text", "search", "number", "email", "url"].indexOf(t) < 0) return false;
+      var mode = (el.getAttribute("inputmode") || "").toLowerCase();
+      var max = parseInt(el.getAttribute("maxlength") || "0", 10);
+      if (mode === "numeric" && max > 0 && max <= 8) return false; // looks like a PIN
+      if (/one-time-code|password/i.test(el.getAttribute("autocomplete") || "")) return false;
+      return true;
+    };
+    var draftKey = function (el) {
+      var k = el.id || el.getAttribute("name") || el.getAttribute("placeholder") || el.getAttribute("aria-label") || "";
+      return k ? el.tagName + "|" + k : "";
+    };
+    document.addEventListener("input", function (ev) {
+      if (ev.isTrusted && isTextBox(ev.target)) typed.add(ev.target);
+    }, true);
+    var keepDrafts = function () {
+      var fields = {};
+      var n = 0;
+      typed.forEach(function (el) {
+        if (!el.isConnected || !el.value) return;
+        var k = draftKey(el);
+        if (!k) return;
+        (fields[k] = fields[k] || []).push(el.value);
+        n++;
+      });
+      try {
+        if (n) localStorage.setItem(DRAFTS, JSON.stringify({ t: Date.now(), f: fields }));
+        else localStorage.removeItem(DRAFTS);
+      } catch (e) { /* storage full or blocked */ }
+    };
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") keepDrafts();
+      // Back in front without being closed: the boxes still hold the text.
+      else { try { localStorage.removeItem(DRAFTS); } catch (e) { /* ignore */ } }
+    });
+    window.addEventListener("pagehide", keepDrafts);
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DRAFTS) || "null"); } catch (e) { saved = null; }
+    if (saved && saved.f && Date.now() - saved.t < DRAFT_MAX_AGE) {
+      var pending = saved.f;
+      var putBack = function () {
+        var left = 0;
+        var boxes = document.querySelectorAll("textarea,input");
+        for (var i = 0; i < boxes.length; i++) {
+          var el = boxes[i];
+          if (!isTextBox(el) || el.value) continue;
+          var k = draftKey(el);
+          var list = k && pending[k];
+          if (!list || !list.length) continue;
+          var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, "value").set.call(el, list.shift());
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          typed.add(el);
+        }
+        for (var key in pending) left += pending[key].length;
+        try {
+          if (left) localStorage.setItem(DRAFTS, JSON.stringify({ t: saved.t, f: pending }));
+          else localStorage.removeItem(DRAFTS);
+        } catch (e) { /* ignore */ }
+        return left;
+      };
+      var watch = function () {
+        if (!putBack()) return;
+        var mo = new MutationObserver(function () { if (!putBack()) mo.disconnect(); });
+        mo.observe(document.documentElement, { childList: true, subtree: true });
+        setTimeout(function () { mo.disconnect(); }, DRAFT_MAX_AGE);
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+      else watch();
+    } else {
+      try { localStorage.removeItem(DRAFTS); } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---- 8. TalkBack names for symbol-only buttons ------------------------------
+  // A few buttons show only a symbol, which TalkBack reads out as "gear" or
+  // "multiplication x". Give those a plain name. Buttons that already have a
+  // name are left alone.
+  try {
+    var SYMBOL_NAMES = { "⚙": "Settings", "⚙️": "Settings", "🗑": "Delete", "🗑️": "Delete" };
+    var CROSSES = ["✕", "✖", "×", "❌"];
+    var inFixed = function (el) {
+      for (var p = el; p && p !== document.body; p = p.parentElement) {
+        var pos = getComputedStyle(p).position;
+        if (pos === "fixed" || pos === "sticky") return true;
+      }
+      return false;
+    };
+    var nameButtons = function () {
+      var btns = document.querySelectorAll("button:not([aria-label]),[role=button]:not([aria-label])");
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        if (b.getAttribute("title")) continue;
+        var t = (b.textContent || "").trim();
+        if (!t || t.length > 3) continue;
+        var name = SYMBOL_NAMES[t];
+        // A cross on a pop-up closes it; a cross on a list row deletes the row.
+        if (!name && CROSSES.indexOf(t) >= 0) name = inFixed(b) ? "Close" : "Delete";
+        if (name) b.setAttribute("aria-label", name);
+      }
+    };
+    var queued = false;
+    var nameSoon = function () {
+      if (queued) return;
+      queued = true;
+      setTimeout(function () { queued = false; nameButtons(); }, 250);
+    };
+    var startNaming = function () {
+      nameButtons();
+      new MutationObserver(nameSoon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startNaming);
+    else startNaming();
   } catch (e) { /* ignore */ }
 })();
