@@ -7,6 +7,7 @@ It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS
 ## Rules
 
 - **Android only.** Do not add iOS, desktop, or other platform targets.
+- **Bug fixes only, no new features.** This is the free, basic app. New features go in the paid Nutrition app (victis-nutrition). Derek: "Stop adding features to something that was already made more basic."
 - **No analytics, ads SDKs, or tracking libraries** without the owner's explicit approval.
 - **All data stays on the device.** Do not add accounts, cloud sync, remote storage, or any feature that sends user data off the device.
 - **Secrets never go in the repo.** That includes signing keystores (`.jks`, `.keystore`), key passwords, `local.properties`, `.env` files, and API keys. Check staged files before every commit.
