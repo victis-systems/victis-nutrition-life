@@ -19,9 +19,18 @@ demo network -e wifi show -e level 4
 demo network -e mobile show -e datatype none -e level 4
 demo notifications -e visible false
 
+adb shell settings put global hide_error_dialogs 1 || true
 adb install -r "$APK"
-adb shell am start -W -n "$PKG/.MainActivity"
-sleep 15
+# A slow emulator sometimes shows "isn't responding" over everything: tap Wait.
+for i in 1 2 3; do
+  adb shell am start -W -n "$PKG/.MainActivity"
+  sleep 12
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || continue
+  grep -qE "isn('|&apos;)t responding" /tmp/ui.xml || break
+  b=$(grep -o 'text="Wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/ui.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+  if [ -n "$b" ]; then set -- $(echo "$b" | tr '[],' '   '); adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); else adb shell input keyevent KEYCODE_BACK; fi
+  echo "Dismissed a system 'isn't responding' dialog."
+done
 PID=$(adb shell pidof "$PKG" | tr -d '\r')
 SOCK=$(adb shell cat /proc/net/unix | tr -d '\r' | grep -o "webview_devtools_remote_$PID" | head -1)
 [ -n "$SOCK" ] || { echo "::error::No WebView debug socket for $PKG"; exit 1; }
