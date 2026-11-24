@@ -212,4 +212,65 @@
       }
     }
   } catch (e) { /* ignore */ }
+  // ---- 6. Voice entry ---------------------------------------------------------
+  // Android's WebView has no Web Speech API. When the app ships the
+  // VictisSpeech plugin, give the page a small SpeechRecognition that hands
+  // the work to the phone's own on-device recogniser.
+  try {
+    var hasSpeech = function () {
+      var cap = window.Capacitor;
+      return !!(cap && typeof cap.isPluginAvailable === "function" && cap.isPluginAvailable("VictisSpeech") &&
+        typeof cap.nativePromise === "function");
+    };
+    if (hasSpeech() && !window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      var VictisSpeechRecognition = function () {
+        this.lang = "en-US";
+        this.continuous = false;
+        this.interimResults = false;
+        this.maxAlternatives = 1;
+        this.onstart = null;
+        this.onend = null;
+        this.onerror = null;
+        this.onresult = null;
+        this._active = false;
+      };
+      var fire = function (rec, name, ev) {
+        var fn = rec["on" + name];
+        if (typeof fn === "function") {
+          try { fn.call(rec, ev || {}); } catch (e) { /* ignore */ }
+        }
+      };
+      VictisSpeechRecognition.prototype.start = function () {
+        var rec = this;
+        if (rec._active) return;
+        rec._active = true;
+        fire(rec, "start");
+        window.Capacitor.nativePromise("VictisSpeech", "listen", { lang: rec.lang || "en-US" }).then(function (r) {
+          var texts = (r && r.results) || [];
+          if (texts.length && rec._active) {
+            var alt = { transcript: String(texts[0]), confidence: 1 };
+            var result = [alt];
+            result.isFinal = true;
+            var list = [result];
+            fire(rec, "result", { results: list, resultIndex: 0 });
+          } else if (rec._active) {
+            fire(rec, "error", { error: "no-speech" });
+          }
+        }, function (err) {
+          if (rec._active) fire(rec, "error", { error: (err && err.code) || "aborted", message: err && err.message });
+        }).then(function () {
+          rec._active = false;
+          fire(rec, "end");
+        });
+      };
+      VictisSpeechRecognition.prototype.stop = function () {
+        window.Capacitor.nativePromise("VictisSpeech", "stop", {}).catch(function () {});
+      };
+      VictisSpeechRecognition.prototype.abort = function () {
+        this._active = false;
+        this.stop();
+      };
+      window.SpeechRecognition = VictisSpeechRecognition;
+    }
+  } catch (e) { /* ignore */ }
 })();

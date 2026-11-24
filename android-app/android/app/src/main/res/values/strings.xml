@@ -6,4 +6,5 @@
     <string name="custom_url_scheme">systems.victis.nutritionlife</string>
     <string name="file_saved">Saved</string>
     <string name="file_not_saved">Couldn\'t save the file</string>
+    <string name="speech_unavailable">Voice entry needs on-device speech recognition, which this phone doesn\'t have. Nothing was recorded.</string>
 </resources>
