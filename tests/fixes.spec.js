@@ -92,3 +92,15 @@ test.describe('water and weight entries outside a sensible range', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('after midnight the Meals screen moves to the new day on its own', async ({ page, errors }) => {
+  test.fail(!UI_FIXES, 'Known bug before the UI review fixes: an app left open past midnight keeps showing the day before until something is tapped. Remove this line when the fix lands.');
+  // 11:58 PM Pacific on Nov 30.
+  await page.clock.install({ time: new Date('2026-12-01T07:58:00Z') });
+  await start(page, { ft_water: [{ id: 1, date: '2026-11-30', amount: 16 }] });
+  await expect(page.getByText(/^16 \/ 64 oz/)).toBeVisible();
+  // Leave the app alone across midnight.
+  await page.clock.fastForward('03:00');
+  await expect(page.getByText(/^0 \/ 64 oz/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

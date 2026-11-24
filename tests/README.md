@@ -29,7 +29,7 @@ npx playwright test
 | `timezone.spec.js` | Food and water logged at 8:30 PM Pacific on Nov 30 are dated Nov 30, not December 1 (UTC), with a midday control |
 | `dialogs.spec.js` | Dialogs in dark mode have a dimmed backdrop (at least 0.6 black, like light mode) |
 | `layout.spec.js` | No screen is wider than the phone |
-| `fixes.spec.js` | The whole-app PIN lock, and water or weight entries outside a sensible range being refused with a message (the range checks run on the fixed build only) |
+| `fixes.spec.js` | The whole-app PIN lock, and water or weight entries outside a sensible range being refused with a message (the range checks run on the fixed build only), and the Meals screen moving to the new day on its own after midnight |
 
 `app.js` holds the sample data and the small helpers for moving around the app.
 `fixtures.js` holds the shared setup (network block, error collection, storage helpers).
