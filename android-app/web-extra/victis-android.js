@@ -372,7 +372,7 @@
   // "multiplication x". Give those a plain name. Buttons that already have a
   // name are left alone.
   try {
-    var SYMBOL_NAMES = { "⚙": "Settings", "⚙️": "Settings", "🗑": "Delete", "🗑️": "Delete" };
+    var SYMBOL_NAMES = { "⚙": "Settings", "⚙️": "Settings", "🗑": "Delete", "🗑️": "Delete", "+": "Add", "\uD83C\uDFA4": "Voice entry" };
     var CROSSES = ["✕", "✖", "×", "❌"];
     var inFixed = function (el) {
       for (var p = el; p && p !== document.body; p = p.parentElement) {
