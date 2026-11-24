@@ -11,13 +11,14 @@ Nothing here runs until the steps under "What needs your hands" are done. The in
    - **Duplicate** or **not a bug** (spam, a question, a wish): the bot says why on the issue and closes it. Reopen it if the bot was wrong.
    - **Can't fix safely**: the bot says why, changes nothing, and labels the issue `needs-look`.
    - **Bug**: Claude makes the smallest fix, and adds a test where the repo has a test setup.
-3. A script then checks the change before anything is opened. It throws the change away if it touches `.github/`, `CLAUDE.md`, build, signing or Android settings files, adds a web address (so no new network calls), or is bigger than a small fix. Tests run with no secrets present. A fix that fails its tests is labeled `tests-failed` and held back.
+3. Claude works in a job that can only read the code and edit files: it can't run commands, browse, or write to GitHub. A script then checks the change before anything is opened. It throws the change away if it touches `.github/`, `CLAUDE.md`, build, signing or Android settings files, adds a web address (so no new network calls), or is bigger than a small fix. Tests run in a separate job that holds no keys, and the job that opens the pull request applies the change as a patch and runs none of the bot's code. A fix that fails its tests is labeled `tests-failed` and held back.
 4. A passing fix becomes a pull request labeled `bot-fix-pr`. You don't need to look at these.
 5. Every Monday at 16:00 UTC (8 AM Pacific), the **Weekly fixes** workflow merges every passing bot fix into one branch and opens or updates one pull request, "Weekly fixes". Merge it and the week's fixes are in, and their issues close. Run it any time from the Actions tab with "Run workflow".
 
 ## Limits
 
 - The bot never merges, never pushes to `main`, can't change workflows, can't browse the web, and can't run commands. It only edits files; a script does the rest.
+- It leaves sign-in, payments, purchases, donations and backups alone. A report about one of those is labeled `needs-look` for you.
 - It runs at most `BOT_WEEKLY_CAP` times a week (3 if the variable isn't set). Past that, it says so on the issue, and every Monday at 06:00 UTC it picks up the reports that waited.
 - Text in a report is treated as data. The bot's instructions (`.github/bot/fix-prompt.md`) tell it to ignore anything a report asks it to do.
 - Each run is capped at 40 turns and 30 minutes.
@@ -50,7 +51,7 @@ If you'd rather the bot run on your machine with Claude Code (signed in with you
 
    On Windows, create a weekly task in Task Scheduler that runs Git Bash with `-c "cd /c/path/to/victis-nutrition-life && .github/bot/run-local.sh"`. Monday 7 AM keeps it ahead of the 8 AM Weekly fixes bundle.
 
-Both ways use the same instructions, checks and labels, so you can switch back by deleting `BOT_MODE`.
+Both ways use the same instructions, checks and labels, so you can switch back by deleting `BOT_MODE`. One difference: tests aren't run on your computer, because that would run the bot's code there, so those pull requests say no tests were run.
 
 ## Labels
 

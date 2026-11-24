@@ -37,21 +37,30 @@ if [[ ${#issues[@]} -eq 0 ]]; then
   exit 0
 fi
 
+bot="$root/.github/bot"
 for issue in "${issues[@]}"; do
   echo "Issue #$issue"
   work="$(mktemp -d)"
+  # The bot works in its own copy. Its change is then measured against a clean copy and
+  # applied to a second clean copy, so nothing the bot wrote ever runs on this computer.
   git worktree add -q --detach "$work/repo" "origin/$base"
+  git worktree add -q --detach "$work/open" "origin/$base"
   (
     cd "$work/repo"
-    bash .github/bot/prepare.sh "$issue"
+    bash "$bot/prepare.sh" "$issue"
+    bash "$bot/snapshot.sh" "$work/clean"
     gh issue edit "$issue" --add-label bot-tried >/dev/null
     claude -p "Read .github/bot/fix-prompt.md and follow it exactly. The bug report is in .bot-input/issue.md. Write your result to .bot-input/result.md." \
       --model claude-opus-5-5 \
       --max-turns 40 \
-      --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git diff:*),Bash(git status:*)" \
-      --disallowedTools "WebFetch,WebSearch" \
+      --allowedTools "Read,Glob,Grep,Edit(./**),Write(./**)" \
+      --disallowedTools "Bash,WebFetch,WebSearch,Edit(./.git),Write(./.git),Edit(./.git/**),Write(./.git/**),Edit(./.github/**),Write(./.github/**)" \
       > "$work/claude.log" 2>&1 || echo "  Claude stopped early; see $work/claude.log"
-    BASE_BRANCH="$base" bash .github/bot/finish.sh "$issue"
+    bash "$work/clean.collect.sh" "$work/repo" "$work/clean" "$work/out"
+    # Tests aren't run here, because they would run the bot's code on this computer.
+    cd "$work/open"
+    TESTS=none BASE_BRANCH="$base" bash "$bot/finish.sh" "$issue" "$work/out/change.patch" "$work/out/result.md"
   ) || echo "  Something failed on #$issue; it is labeled bot-tried, so remove that label to retry."
   git worktree remove --force "$work/repo"
+  git worktree remove --force "$work/open"
 done
