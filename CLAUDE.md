@@ -15,7 +15,9 @@ It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS
 
 This feature contacts an outside service today. Do not add to this list without the owner's explicit approval.
 
-- Spreadsheet and zip features download their libraries from `cdnjs.cloudflare.com` when used.
+- Spreadsheet features download their library from `cdnjs.cloudflare.com` when used.
+
+The zip library used for backups (`jszip.min.js`, JSZip 3.10.1) ships with the app, so backup and restore make no network request.
 
 ## Removed code
 

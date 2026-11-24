@@ -1,5 +1,5 @@
-const CACHE = "victis-nutrition-life-20261124_190000";
-const SHELL = ["./", "index.html", "foods.json", "manifest.json", "icon-192.png", "icon-512.png"];
+const CACHE = "victis-nutrition-life-20261124_073500";
+const SHELL = ["./", "index.html", "foods.json", "manifest.json", "icon-192.png", "icon-512.png", "jszip.min.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
