@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs inside the emulator job. Sets a 1080x1920 phone screen and a clean
+# status bar, opens the app, then hands over to store-screenshots.mjs, which
+# loads the sample data from store/screenshot-plan.cjs and takes each shot.
+set -eu
+APK="$1"
+PKG=$(node -p "require('./android-app/capacitor.config.json').appId")
+mkdir -p store/screenshots
+rm -f store/screenshots/*.png
+
+adb shell wm size 1080x1920
+adb shell wm density 420
+adb shell settings put global sysui_demo_allowed 1
+demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+demo enter
+demo clock -e hhmm 0941
+demo battery -e level 100 -e plugged false
+demo network -e wifi show -e level 4
+demo network -e mobile show -e datatype none -e level 4
+demo notifications -e visible false
+
+adb install -r "$APK"
+adb shell am start -W -n "$PKG/.MainActivity"
+sleep 15
+PID=$(adb shell pidof "$PKG" | tr -d '\r')
+SOCK=$(adb shell cat /proc/net/unix | tr -d '\r' | grep -o "webview_devtools_remote_$PID" | head -1)
+[ -n "$SOCK" ] || { echo "::error::No WebView debug socket for $PKG"; exit 1; }
+adb forward tcp:9222 "localabstract:$SOCK"
+node .github/scripts/store-screenshots.mjs
+ls -la store/screenshots
