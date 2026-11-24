@@ -1,6 +1,7 @@
-# Builds an unsigned debug APK of the Android app so every change is checked to
-# compile. It also checks that the app asks for no permissions. Nothing here
-# signs, uploads to Play, or uses any secret.
+# Builds an unsigned debug APK and an unsigned release bundle of the Android
+# app, checks that the app asks for no permissions, then opens the APK on an
+# emulator to check the page loads and Back behaves. Nothing here signs,
+# uploads to Play, or uses any secret.
 name: Android debug build
 
 on:
@@ -42,6 +43,11 @@ jobs:
         working-directory: android-app/android
         run: ./gradlew --no-daemon assembleDebug
 
+      # Unsigned: this only proves the release bundle for Play compiles.
+      - name: Build release bundle (unsigned)
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon bundleRelease
+
       - name: Check permissions
         run: |
           APK=android-app/android/app/build/outputs/apk/debug/app-debug.apk
@@ -59,4 +65,38 @@ jobs:
         with:
           name: app-debug-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-debug-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/smoke-test.sh app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke/
           retention-days: 14

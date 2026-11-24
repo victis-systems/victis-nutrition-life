@@ -29,7 +29,7 @@ The APK is at `android-app/android/app/build/outputs/apk/debug/app-debug.apk`. I
 
 Run `npm run sync` again whenever `index.html` changes, so the app gets the new version.
 
-GitHub also builds a debug APK on every pull request (the "Android debug build" check). The APK is attached to that run under Artifacts.
+GitHub also checks every pull request (the "Android debug build" check). It builds a debug APK and an unsigned release bundle, checks the app asks for no permissions, then opens the APK on an emulator to check the page loads and that Back sends the app to the background. The APK, a screenshot and the log are attached to that run under Artifacts.
 
 ## Build a signed release for Google Play
 
@@ -40,8 +40,16 @@ Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.
    keytool -genkeypair -v -keystore ~/victis-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
    ```
    Google Play App Signing holds the real app signing key. This upload key only proves the upload came from you, and Google can reset it if it's lost.
-2. In Android Studio, open `android-app/android`, then **Build > Generate Signed App Bundle or APK > Android App Bundle**, pick your keystore, and choose **release**.
-3. Upload the `.aab` file (in `android-app/android/app/release/`) to the Play Console.
+2. Build the bundle, either way:
+   - **Android Studio:** open `android-app/android`, then **Build > Generate Signed App Bundle or APK > Android App Bundle**, pick your keystore, and choose **release**.
+   - **Command line:** create `android-app/android/keystore.properties` (git ignores it) with these four lines, then run `npm run sync` in `android-app` and `./gradlew bundleRelease` in `android-app/android`:
+     ```
+     storeFile=/full/path/to/victis-upload.jks
+     storePassword=...
+     keyAlias=upload
+     keyPassword=...
+     ```
+3. Upload the `.aab` file to the Play Console. Android Studio puts it in `android-app/android/app/release/`; the command line puts it in `android-app/android/app/build/outputs/bundle/release/`.
 
 Before each new upload, raise `versionCode` (by 1) and `versionName` in `android-app/android/app/build.gradle`. Play rejects a bundle whose `versionCode` it has already seen.
 
@@ -53,6 +61,13 @@ Before each new upload, raise `versionCode` (by 1) and `versionName` in `android
 - **Data** is kept in the app's private storage on the phone. Google cloud backup is turned off for the app, so nothing leaves the phone. A direct phone-to-phone transfer when setting up a new phone still carries it over. Data from the website does not move into the app on its own: use the app's backup export and import.
 - **Back button.** It goes back if there is somewhere to go back to, and otherwise sends the app to the background. The page can handle it first by listening for the `victisandroidback` event and calling `preventDefault()`.
 - The website's service worker (`sw.js`) is not used in the app.
+
+## For the Play Console
+
+- **Data safety:** the app collects no data and shares none. Nothing leaves the phone, and the app has no internet permission.
+- **Permissions:** none. (The one entry an APK tool lists, `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, is AndroidX's internal check that only this app can hold; it gives no access to anything.)
+- **Ads:** none.
+- **Target API:** 36, which meets Play's current requirement.
 
 ## Don't change these later
 
