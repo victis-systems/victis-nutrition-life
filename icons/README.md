@@ -38,4 +38,4 @@ The 512 px Play icon is a full-bleed square with no rounded corners, because Goo
 
 ## Web app icons
 
-`icon-192.png`, `icon-512.png` and `icon-maskable-512.png` at the repo root are the web app's icons and were left as they are.
+`icon-192.png`, `icon-512.png` and `icon-maskable-512.png` at the repo root are the web app's icons. They are rendered from these sources: the two plain ones from `svg/square.svg`, and the maskable one from `svg/adaptive-background.svg` plus `svg/adaptive-foreground.svg`, so its V sits inside the safe circle.
