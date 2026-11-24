@@ -45,7 +45,6 @@ module.exports = {
     { name: "log-a-meal", steps: [{ type: "e.g. 6oz sweet potato", text: "2 scrambled eggs, wheat toast and an orange" }, { scrollTo: "2 scrambled eggs" }, { scroll: -400 }] },
     { name: "estimate", steps: [{ click: "Log Breakfast", wait: 2500 }, { click: "Show today's food log", wait: 1800 }, { top: true }, { scrollTo: "Hide today's food log" }, { scroll: -60 }] },
     { name: "todays-log", steps: [{ scroll: 700 }] },
-    { name: "todays-log-more", steps: [{ scroll: 700 }] },
     { name: "goals", steps: [{ top: true }, { click: "\u2699", wait: 1800 }, { click: "Nutrition", nth: "last", wait: 1500 }] },
     { name: "privacy", steps: [{ click: "Privacy", nth: "last", wait: 1500 }] }
   ]
