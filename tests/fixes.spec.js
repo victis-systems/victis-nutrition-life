@@ -1,7 +1,8 @@
 // A PIN that locks the whole app each time it opens (added by the UI review
-// fixes; an expected failure on a build without them).
+// fixes; an expected failure on a build without them), and water and weight
+// entries outside a sensible range being refused.
 const { test, expect, readStorage, openApp, settle } = require('./fixtures');
-const { UI_FIXES, start, openSettings } = require('./app');
+const { UI_FIXES, start, openSettings, logWater } = require('./app');
 
 const PIN = '2468';
 
@@ -51,4 +52,43 @@ test('without a PIN the app opens straight away', async ({ page, errors }) => {
   await expect(page.locator('[aria-label="App locked"]')).toHaveCount(0);
   await expect(page.getByText('What did you eat?')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test.describe('water and weight entries outside a sensible range', () => {
+  test.skip(!UI_FIXES, 'Runs on the build with the UI review fixes.');
+
+  function captureAlerts(page) {
+    const seen = [];
+    page.on('dialog', (d) => { seen.push(d.message()); d.accept(); });
+    return seen;
+  }
+
+  test('water over the most you can add at once is refused with a message', async ({ page, errors }) => {
+    await start(page);
+    const alerts = captureAlerts(page);
+    await logWater(page, 999);
+    await settle(page);
+    expect(alerts.join(' ')).toMatch(/Check the amount: the most you can add at once is 170 oz/);
+    const { ft_water: water } = await readStorage(page, ['ft_water']);
+    expect(water || []).toHaveLength(0);
+    // A normal glass still goes in.
+    await logWater(page, 16);
+    await settle(page);
+    const after = await readStorage(page, ['ft_water']);
+    expect(after.ft_water.map((w) => w.amount)).toEqual([16]);
+    expect(errors).toEqual([]);
+  });
+
+  test('a weight outside 45 to 1000 lb is refused with a message', async ({ page, errors }) => {
+    await start(page);
+    const alerts = captureAlerts(page);
+    const box = page.getByLabel(/^Weight in /);
+    await box.fill('5');
+    await page.getByRole('button', { name: 'Save weight' }).click();
+    await settle(page);
+    expect(alerts.join(' ')).toMatch(/Enter a weight between 45 and 1000 lbs?\./);
+    const { ft_weights: weights } = await readStorage(page, ['ft_weights']);
+    expect((weights || []).map((w) => Number(w.weight))).not.toContain(5);
+    expect(errors).toEqual([]);
+  });
 });
