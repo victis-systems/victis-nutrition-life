@@ -1,0 +1,174 @@
+/*
+ * Victis Android glue. Loaded first in the Android build only; the web app's
+ * own index.html is not changed in the repo.
+ *
+ * 1. Libraries the page loads from cdnjs (JSZip, SheetJS) are served from
+ *    inside the app instead, so the Android app needs no internet access.
+ * 2. File "downloads" (backups, CSV/Excel exports, photos) go to Android's
+ *    "Save to" screen, because Android's WebView ignores <a download>.
+ * 3. The status bar and navigation bar are kept outside the page, so content
+ *    never sits under them.
+ * 4. Back button hook: the page can listen for "victisandroidback" and call
+ *    preventDefault() to handle back itself (for example to close a sheet).
+ */
+(function () {
+  "use strict";
+
+  // ---- 1. Local copies of cdnjs libraries ----------------------------------
+  var CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
+  function localUrl(url) {
+    if (typeof url === "string" && url.indexOf(CDN) === 0) {
+      return "/vendor/cdnjs/" + url.slice(CDN.length);
+    }
+    return url;
+  }
+  try {
+    var srcDesc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, "src");
+    if (srcDesc && srcDesc.set) {
+      Object.defineProperty(HTMLScriptElement.prototype, "src", {
+        configurable: true,
+        enumerable: srcDesc.enumerable,
+        get: srcDesc.get,
+        set: function (v) { srcDesc.set.call(this, localUrl(v)); }
+      });
+    }
+    var setAttr = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (this instanceof HTMLScriptElement && String(name).toLowerCase() === "src") {
+        value = localUrl(value);
+      }
+      return setAttr.call(this, name, value);
+    };
+  } catch (e) { /* leave the page working even if this fails */ }
+
+  // ---- 2. Saving files -------------------------------------------------------
+  var blobs = new Map();
+  try {
+    var createURL = URL.createObjectURL.bind(URL);
+    var revokeURL = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = function (obj) {
+      var url = createURL(obj);
+      if (obj instanceof Blob) blobs.set(url, obj);
+      return url;
+    };
+    URL.revokeObjectURL = function (url) {
+      // The page often revokes right after click(); keep the blob long enough
+      // for the save to finish.
+      setTimeout(function () { blobs.delete(url); revokeURL(url); }, 120000);
+    };
+  } catch (e) { /* ignore */ }
+
+  function plugin() {
+    var cap = window.Capacitor;
+    return cap && typeof cap.nativePromise === "function" ? cap : null;
+  }
+
+  function dataUrlToBlob(href) {
+    var comma = href.indexOf(",");
+    var meta = href.slice(5, comma);
+    var body = href.slice(comma + 1);
+    var mime = meta.split(";")[0] || "application/octet-stream";
+    var bytes;
+    if (/;base64/i.test(meta)) {
+      var bin = atob(body);
+      bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(decodeURIComponent(body));
+    }
+    return new Blob([bytes], { type: mime });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () {
+        var s = String(r.result);
+        resolve(s.slice(s.indexOf(",") + 1));
+      };
+      r.onerror = function () { reject(r.error); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  var CHUNK = 3 * 1024 * 1024; // multiple of 3, so each chunk is clean base64
+
+  function saveBlob(blob, name) {
+    var cap = plugin();
+    if (!cap) return Promise.reject(new Error("Android bridge not ready"));
+    var mime = blob.type || "application/octet-stream";
+    return cap.nativePromise("VictisSaveFile", "begin", { name: name, mime: mime }).then(function (res) {
+      var id = res.id;
+      var offset = 0;
+      function next() {
+        if (offset >= blob.size) {
+          return cap.nativePromise("VictisSaveFile", "finish", { id: id });
+        }
+        var part = blob.slice(offset, offset + CHUNK);
+        offset += CHUNK;
+        return blobToBase64(part).then(function (b64) {
+          return cap.nativePromise("VictisSaveFile", "append", { id: id, data: b64 });
+        }).then(next);
+      }
+      return next();
+    });
+  }
+
+  function handleDownload(a) {
+    var href = a.href || a.getAttribute("href") || "";
+    var name = a.getAttribute("download") || "download";
+    var blob = null;
+    if (href.indexOf("blob:") === 0) {
+      blob = blobs.get(href) || null;
+      if (!blob) {
+        fetch(href).then(function (r) { return r.blob(); })
+          .then(function (b) { return saveBlob(b, name); })
+          .catch(function (e) { console.error("Save failed:", e); });
+        return true;
+      }
+    } else if (href.indexOf("data:") === 0) {
+      try { blob = dataUrlToBlob(href); } catch (e) { blob = null; }
+    }
+    if (!blob) return false;
+    saveBlob(blob, name).catch(function (e) { console.error("Save failed:", e); });
+    return true;
+  }
+
+  function isDownloadLink(a) {
+    if (!a || !a.hasAttribute || !a.hasAttribute("download")) return false;
+    var href = a.getAttribute("href") || "";
+    return href.indexOf("blob:") === 0 || href.indexOf("data:") === 0;
+  }
+
+  try {
+    var anchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (isDownloadLink(this) && handleDownload(this)) return;
+      return anchorClick.apply(this, arguments);
+    };
+    document.addEventListener("click", function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest("a") : null;
+      if (isDownloadLink(a) && handleDownload(a)) {
+        ev.preventDefault();
+      }
+    }, true);
+  } catch (e) { /* ignore */ }
+
+  // ---- 3. Keep the system bars outside the page -----------------------------
+  // Capacitor lays the page edge to edge when the page asks for
+  // viewport-fit=cover. The app only pads for the bottom bar, so ask for the
+  // standard layout instead and let Android keep the bars clear.
+  try {
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (vp) {
+      vp.setAttribute("content", vp.getAttribute("content").replace(/,?\s*viewport-fit=cover/i, ""));
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---- 4. Back button hook ---------------------------------------------------
+  window.__victisAndroidBack = function () {
+    var ev = new CustomEvent("victisandroidback", { cancelable: true });
+    window.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  };
+})();

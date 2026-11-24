@@ -1,0 +1,68 @@
+# Building Nutrition Life for Android
+
+The Android app lives in `android-app/`. It wraps the web app (`index.html` in the repo root) with [Capacitor](https://capacitorjs.com) 8. The web app itself is not changed: each build copies it into the Android project.
+
+| | |
+| --- | --- |
+| App ID (package name) | `systems.victis.nutritionlife` (permanent once the app is on Play) |
+| Target and compile SDK | Android 16 (API 36) |
+| Minimum Android version | 7.0 (API 24) |
+| Permissions | None, not even internet |
+
+## What you need
+
+- Node.js 22 or newer
+- JDK 21
+- Android Studio, or the Android SDK command-line tools with API 36 installed
+
+## Build a debug APK
+
+```
+cd android-app
+npm ci
+npm run sync
+cd android
+./gradlew assembleDebug
+```
+
+The APK is at `android-app/android/app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r app-debug.apk`, or open `android-app/android` in Android Studio and press Run.
+
+Run `npm run sync` again whenever `index.html` changes, so the app gets the new version.
+
+GitHub also builds a debug APK on every pull request (the "Android debug build" check). The APK is attached to that run under Artifacts.
+
+## Build a signed release for Google Play
+
+Signing is yours to do. Never commit the keystore or its passwords: `*.jks`, `*.keystore` and `keystore.properties` are already ignored by git.
+
+1. Make an upload key once, and keep it somewhere safe outside the repo:
+   ```
+   keytool -genkeypair -v -keystore ~/victis-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+   ```
+   Google Play App Signing holds the real app signing key. This upload key only proves the upload came from you, and Google can reset it if it's lost.
+2. In Android Studio, open `android-app/android`, then **Build > Generate Signed App Bundle or APK > Android App Bundle**, pick your keystore, and choose **release**.
+3. Upload the `.aab` file (in `android-app/android/app/release/`) to the Play Console.
+
+Before each new upload, raise `versionCode` (by 1) and `versionName` in `android-app/android/app/build.gradle`. Play rejects a bundle whose `versionCode` it has already seen.
+
+## How the Android app differs from the website
+
+- **No internet at all.** JSZip and SheetJS, which the website loads from cdnjs, are copied into the app from `node_modules`. If `index.html` ever loads another cdnjs library, `npm run sync` stops and says which one to add.
+- **Saving files.** Backups and exports open Android's "Save to" screen, so people choose where the file goes. Importing a backup uses Android's file picker.
+- **Links** (videos, the donation page) open in the phone's browser.
+- **Data** is kept in the app's private storage on the phone. Google cloud backup is turned off for the app, so nothing leaves the phone. A direct phone-to-phone transfer when setting up a new phone still carries it over. Data from the website does not move into the app on its own: use the app's backup export and import.
+- **Back button.** It goes back if there is somewhere to go back to, and otherwise sends the app to the background. The page can handle it first by listening for the `victisandroidback` event and calling `preventDefault()`.
+- The website's service worker (`sw.js`) is not used in the app.
+
+## Don't change these later
+
+- The app ID.
+- `server.hostname` (`localhost`) and `server.androidScheme` (`https`) in `android-app/capacitor.config.json`. The app's saved data belongs to that address, so changing either one makes existing data look gone.
+
+## Files
+
+- `android-app/capacitor.config.json`: app ID, name and Capacitor settings.
+- `android-app/scripts/copy-web.mjs`: copies the web app into `android-app/www/` and adds `web-extra/victis-android.js`.
+- `android-app/web-extra/victis-android.js`: the small Android-only script described above.
+- `android-app/android/`: the Android Studio project. The approved icons are in `app/src/main/res/`.
+- `.github/workflows/android-debug.yml`: the debug build check.

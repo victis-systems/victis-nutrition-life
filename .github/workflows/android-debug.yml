@@ -1,0 +1,62 @@
+# Builds an unsigned debug APK of the Android app so every change is checked to
+# compile. It also checks that the app asks for no permissions. Nothing here
+# signs, uploads to Play, or uses any secret.
+name: Android debug build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - name: Install
+        working-directory: android-app
+        run: npm ci
+
+      - name: Copy the web app in
+        working-directory: android-app
+        run: npm run sync
+
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Check permissions
+        run: |
+          APK=android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump permissions "$APK" | tee permissions.txt
+          # AndroidX adds one app-internal, signature-only permission for its own
+          # broadcast receivers; it gives the app no access to anything.
+          if grep "uses-permission" permissions.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
+            echo "::error::The APK asks for a permission. This app should ask for none."
+            exit 1
+          fi
+          "$AAPT2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
