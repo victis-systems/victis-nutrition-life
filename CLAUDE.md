@@ -2,7 +2,7 @@
 
 Nutrition Life is an Android-only app from Victis. It is completely free, has no tracking of any kind, and keeps all data on the device.
 
-It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS_LIFE_TAB=1` in `index.html`). The rest of Life's code is still in the file but is switched off.
+It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS_LIFE_TAB=1` in `index.html`). Code that only Life's other tabs used has been removed, so the file holds just what this tab needs.
 
 ## Rules
 
@@ -13,10 +13,8 @@ It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS
 
 ## Existing network calls
 
-These features contact outside services today. Do not add to this list without the owner's explicit approval.
+This feature contacts an outside service today. Do not add to this list without the owner's explicit approval.
 
-- Barcode scanning sends the barcode number to Open Food Facts (`world.openfoodfacts.org`).
-- Exercise search sends the exercise name to wger (`wger.de`).
 - Spreadsheet and zip features download their libraries from `cdnjs.cloudflare.com` when used.
 
 ## Removed code
