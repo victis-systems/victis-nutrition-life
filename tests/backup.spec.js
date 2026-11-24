@@ -2,7 +2,7 @@
 const fs = require('fs');
 const JSZip = require('jszip');
 const { test, expect, seedStorage, readStorage, openApp, settle, missing } = require('./fixtures');
-const { SAMPLE, NUTRITION_KEYS, RAW, start, openDataSheet } = require('./app');
+const { UI_FIXES, SAMPLE, NUTRITION_KEYS, RAW, start, openDataSheet } = require('./app');
 
 /** Make a backup through the app's own Backup button and return the file's path. */
 async function makeBackup(page, testInfo) {
@@ -54,7 +54,7 @@ test('backup downloads a file and restore reads it without errors', async ({ pag
 
 test('the backup file names each food that was logged', async ({ page }, testInfo) => {
   // Found by this suite on 2026-11-24.
-  test.fail(true, 'Known bug: the ZIP builder writes nutrition_log.csv\'s Label column from e.label, but logFood saves what was eaten as e.desc, so every food name is blank in the backup. Remove this line when the fix lands.');
+  test.fail(!UI_FIXES, 'Known bug: the ZIP builder writes nutrition_log.csv\'s Label column from e.label, but logFood saves what was eaten as e.desc, so every food name is blank in the backup. Remove this line when the fix lands.');
   await start(page, SAMPLE);
   const file = await makeBackup(page, testInfo);
   const csv = await zipText(file, 'nutrition_log.csv');
@@ -62,7 +62,7 @@ test('the backup file names each food that was logged', async ({ page }, testInf
 });
 
 test('backup then restore brings back all food, water and weight tracking', async ({ page }, testInfo) => {
-  test.fail(true, 'Known bug: the ZIP restore (the loadAsync importer) only reads weights, measurements, strength, cardio, profile and photos. It ignores nutrition_log.csv, water_log.csv and foods_database.csv, so the food log, water and custom foods are lost. Remove this line when the fix lands.');
+  test.fail(!UI_FIXES, 'Known bug: the ZIP restore (the loadAsync importer) only reads weights, measurements, strength, cardio, profile and photos. It ignores nutrition_log.csv, water_log.csv and foods_database.csv, so the food log, water and custom foods are lost. Remove this line when the fix lands.');
   await start(page, SAMPLE);
   const file = await makeBackup(page, testInfo);
   const restored = await restoreInto(page, file);

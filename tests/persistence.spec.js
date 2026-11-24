@@ -1,6 +1,6 @@
 // What you enter is still there after the app is closed and opened again.
 const { test, expect, readStorage, openApp, settle, contains } = require('./fixtures');
-const { SAMPLE, NUTRITION_KEYS, start, logFood, logWater } = require('./app');
+const { SAMPLE, NUTRITION_KEYS, start, logFood, logWater, SETTINGS_SECTIONS, showFoodLog, expectFoodLogCount } = require('./app');
 
 test('food and water logged by hand survive a reload', async ({ page, errors }) => {
   await start(page);
@@ -15,7 +15,8 @@ test('food and water logged by hand survive a reload', async ({ page, errors }) 
   expect(contains(saved.ft_water, [{ amount: 16 }]), JSON.stringify(saved.ft_water)).toBe(true);
 
   await expect(page.getByText(/^16 \/ 64 oz/)).toBeVisible();
-  await page.getByRole('button', { name: /Show today's food log \(1 entries/ }).click();
+  await expectFoodLogCount(page, expect, 1);
+  await showFoodLog(page);
   await expect(page.getByText('2 eggs and toast')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -23,10 +24,10 @@ test('food and water logged by hand survive a reload', async ({ page, errors }) 
 test('saved tracking is unchanged after browsing and reloading', async ({ page, errors }) => {
   await page.clock.setFixedTime(new Date('2026-11-21T19:00:00Z'));
   await start(page, SAMPLE);
-  await page.getByRole('button', { name: /Show today's food log/ }).click();
+  await showFoodLog(page);
   for (const meal of ['Lunch', 'Dinner', 'Snack']) await page.getByRole('button', { name: meal, exact: true }).click();
   await page.locator('button', { hasText: '⚙' }).first().click();
-  for (const section of ['🥗 Nutrition', '✂️ Training', '🔒 Privacy', '💾 Data']) await page.getByRole('button', { name: section }).click();
+  for (const section of SETTINGS_SECTIONS.slice(1)) await page.getByRole('button', { name: section }).click();
   await settle(page);
   await page.reload();
   await openApp(page);
@@ -37,7 +38,8 @@ test('saved tracking is unchanged after browsing and reloading', async ({ page, 
   }
   // Nov 21: 24 oz of water and the chicken dinner.
   await expect(page.getByText(/^24 \/ 64 oz/)).toBeVisible();
-  await page.getByRole('button', { name: /Show today's food log \(1 entries/ }).click();
+  await expectFoodLogCount(page, expect, 1);
+  await showFoodLog(page);
   await expect(page.getByText('chicken breast and rice')).toBeVisible();
   expect(errors).toEqual([]);
 });

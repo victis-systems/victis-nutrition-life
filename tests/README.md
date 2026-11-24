@@ -27,8 +27,9 @@ npx playwright test
 | `persistence.spec.js` | Food and water logged by hand are still there after a reload; sample data is unchanged after browsing and reloading |
 | `backup.spec.js` | Backup downloads a ZIP with the food, water and food-database files; restore on an empty app brings everything back; a second restore adds no duplicates |
 | `timezone.spec.js` | Food and water logged at 8:30 PM Pacific on Nov 30 are dated Nov 30, not December 1 (UTC), with a midday control |
-| `dialogs.spec.js` | Dialogs in dark mode have an opaque backdrop |
+| `dialogs.spec.js` | Dialogs in dark mode have a dimmed backdrop (at least 0.6 black, like light mode) |
 | `layout.spec.js` | No screen is wider than the phone |
+| `fixes.spec.js` | A PIN locks the whole app when it opens (wrong PIN stays locked, right PIN opens); with no PIN the app opens straight away |
 
 `app.js` holds the sample data and the small helpers for moving around the app.
 `fixtures.js` holds the shared setup (network block, error collection, storage helpers).
@@ -36,6 +37,16 @@ npx playwright test
 The test server listens on port 4177 (set `TEST_PORT` to change it). It never reuses
 a server that is already running on that port, because a sibling app's test server
 (Budget Life, Workout Life) could be there and the tests would open the wrong app.
+
+## Two builds of the app
+
+The tests run against `index.html` before and after the UI review fixes (pull request
+"Nutrition Life: UI review fixes, full backup, whole-app PIN, better estimates").
+`app.js` sets `UI_FIXES` by looking for the whole-app PIN lock in `index.html`, and the
+helpers whose screens changed (Settings sections, the weight card, the food log, the
+water button) follow it. Every known bug below is marked `test.fail(!UI_FIXES, ...)`:
+an expected failure on the old build and a normal test on the fixed one, where all of
+them pass. Once the fixes are merged, the `UI_FIXES` checks can be deleted.
 
 ## Known bugs
 
@@ -56,3 +67,6 @@ saying what is wrong. They count as passing while the bug is there. When a fix l
 that test reports "passed unexpectedly" and the run goes red: delete its
 `test.fail(...)` line (or its entry in the list at the top of the file) in the same
 pull request as the fix.
+- **The PIN does not lock the whole app** (`fixes.spec.js`).
+
+All of these are fixed by the UI review pull request.

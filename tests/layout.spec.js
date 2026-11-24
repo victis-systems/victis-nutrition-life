@@ -1,6 +1,6 @@
 // Nothing on a screen should be wider than the phone, so the page never scrolls sideways.
 const { test, expect } = require('./fixtures');
-const { SAMPLE, start, openSettings, openDataSheet } = require('./app');
+const { SAMPLE, start, openSettings, openDataSheet, showFoodLog, GOALS_SECTION } = require('./app');
 
 async function sidewaysOverflow(page) {
   return page.evaluate(() => {
@@ -16,9 +16,9 @@ async function sidewaysOverflow(page) {
 
 const SCREENS = {
   'meals': async () => {},
-  'meals with food log open': async (page) => { await page.getByRole('button', { name: /Show today's food log/ }).click(); },
+  'meals with food log open': async (page) => { await showFoodLog(page); },
   'settings': (page) => openSettings(page),
-  'settings nutrition goals': async (page) => { await openSettings(page); await page.getByRole('button', { name: '🥗 Nutrition' }).click(); },
+  'settings nutrition goals': async (page) => { await openSettings(page); await page.getByRole('button', { name: GOALS_SECTION }).click(); },
   'data sheet': (page) => openDataSheet(page, 'export'),
 };
 

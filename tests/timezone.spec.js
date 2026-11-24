@@ -1,7 +1,7 @@
 // Something logged in the evening in a US time zone belongs to that local day,
 // not to the next one (which is where UTC already is).
 const { test, expect, readStorage, settle } = require('./fixtures');
-const { start, logFood, logWater } = require('./app');
+const { start, logFood, logWater, expectFoodLogCount } = require('./app');
 
 // 8:30 PM on Monday, November 30 in Los Angeles is already December 1 in UTC.
 const EVENING_LAST_DAY = new Date('2026-12-01T04:30:00Z');
@@ -27,7 +27,7 @@ for (const [when, time] of Object.entries({ 'evening (UTC is already Dec 1)': EV
     expect(log && log.length, 'no food entry was saved').toBeTruthy();
     expect(log[log.length - 1].date).toBe('2026-11-30');
     // And it shows in today's log.
-    await expect(page.getByRole('button', { name: /today's food log \(1 entries/ })).toBeVisible();
+    await expectFoodLogCount(page, expect, 1);
   });
 
   test(`water logged on Nov 30 ${when} is dated Nov 30`, async ({ page }) => {

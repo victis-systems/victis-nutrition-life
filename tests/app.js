@@ -1,5 +1,21 @@
 // Nutrition Life specifics: how to open it, how to move around, and sample data.
+const fs = require('fs');
+const path = require('path');
 const { openApp, seedStorage } = require('./fixtures');
+
+// The UI review fixes (PR "Nutrition Life: UI review fixes, full backup,
+// whole-app PIN, better estimates") change some screens: Settings sections, the
+// weight card, an always-open food log with day arrows, and a backup that brings
+// back food, water and custom foods. The tests run against either build of
+// index.html: UI_FIXES says which one this is, and known-bug notes are marked
+// test.fail(!UI_FIXES, ...) so they become normal tests once the fixes land.
+const UI_FIXES = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('function VictisAppLock(');
+
+// Settings sections, and the one that holds calorie and macro goals.
+const SETTINGS_SECTIONS = UI_FIXES
+  ? ['👤 General', '🥗 Goals', '🔒 Privacy', '💾 Data']
+  : ['👤 General', '🥗 Nutrition', '✂️ Training', '🔒 Privacy', '💾 Data'];
+const GOALS_SECTION = UI_FIXES ? '🥗 Goals' : '🥗 Nutrition';
 
 // Storage keys that hold the user's food and water tracking. These are what a backup must keep.
 const NUTRITION_KEYS = ['ft_nutrition_log', 'ft_water', 'ft_foods', 'ft_weights'];
@@ -52,10 +68,23 @@ async function start(page, data = {}) {
   await page.getByText('What did you eat?').waitFor();
 }
 
+/** Open the food log for the day on screen (always open after the UI review fixes). */
+async function showFoodLog(page) {
+  if (!UI_FIXES) { await page.getByRole('button', { name: /Show today's food log/ }).click(); return; }
+  const show = page.getByRole('button', { name: /^Show food log/ });
+  if (await show.count()) await show.first().click();
+}
+
+/** Check the food log says it holds `n` entries. */
+async function expectFoodLogCount(page, expect, n) {
+  if (UI_FIXES) await expect(page.getByText(new RegExp(`^${n} entr(y|ies)\\b`))).toBeVisible();
+  else await expect(page.getByRole('button', { name: new RegExp(`(Show|Hide) today's food log \\(${n} entries`) })).toBeVisible();
+}
+
 /** Open the profile and settings sheet (the gear in the header). */
 async function openSettings(page) {
   await page.locator('button', { hasText: '⚙' }).first().click();
-  await page.getByText('Your Profile').waitFor();
+  await page.getByRole('button', { name: '💾 Data' }).waitFor();
 }
 
 /** Open the Data sheet from settings (backup, restore and CSV files). */
@@ -76,7 +105,7 @@ async function logFood(page, text, meal = 'Breakfast') {
 /** Log water through the 💧 card (the first "+" on the Meals screen). */
 async function logWater(page, amount) {
   await page.locator('input[type=number]').first().fill(String(amount));
-  await page.locator('button', { hasText: /^\+$/ }).first().click();
+  await page.locator('button', { hasText: UI_FIXES ? /^Add water$/ : /^\+$/ }).first().click();
 }
 
-module.exports = { NUTRITION_KEYS, SAMPLE, RAW, start, openSettings, openDataSheet, logFood, logWater };
+module.exports = { UI_FIXES, SETTINGS_SECTIONS, GOALS_SECTION, showFoodLog, expectFoodLogCount, NUTRITION_KEYS, SAMPLE, RAW, start, openSettings, openDataSheet, logFood, logWater };
