@@ -15,7 +15,7 @@ Nutrition Life saves what you enter so it's still there the next time you open i
 - Your settings, such as units and light or dark mode
 - Your PIN, saved only in a scrambled (hashed) form, never the PIN itself
 
-Some settings screens also offer optional personal details, such as birth date, height, weight or gender. If you fill them in, they're kept the same way.
+Some settings screens also offer optional personal details, such as your age, weight or gender. If you fill them in, they're kept the same way.
 
 All of this is stored only on your phone, inside the app's own storage. It isn't sent to Victis or anyone else.
 
@@ -32,7 +32,7 @@ Victis has no server that stores your data. Google Play gives every developer co
 
 Nutrition Life doesn't use the internet. The app isn't given permission to go online, and the tools it uses for backups and spreadsheet export are built into the app. The only time anything opens online is when you tap a link:
 
-- **Links you tap.** The Victis logo shows a link to Dollar Donation Club, an outside website, and some screens have links that open YouTube. These open outside Nutrition Life, in your phone's browser or the YouTube app. Once you're there, that site's own privacy policy applies.
+- **Links you tap.** The Victis logo shows a link to Dollar Donation Club, an outside website. These open outside Nutrition Life, in your phone's browser. Once you're there, that site's own privacy policy applies.
 
 ## Voice entry and the microphone
 
@@ -40,7 +40,7 @@ Voice entry is optional. The first time you tap the microphone button, Android a
 
 ## Your backups
 
-When you make a backup or an export, Nutrition Life opens Android's save screen and you choose where the file goes, such as a folder on your phone or your own Google Drive. Victis never receives a copy. A backup holds everything you've entered and isn't password protected, so keep it somewhere you trust.
+When you make a backup or an export, Nutrition Life opens Android's save screen and you choose where the file goes, such as a folder on your phone. From there you can copy it to a computer or a memory card. Victis never receives a copy. A backup holds everything you've entered and isn't password protected, so keep it somewhere you trust.
 
 Android's automatic Google backup is turned off for Nutrition Life, so your data isn't copied to Google's cloud. If you set up a new phone with a direct phone-to-phone transfer, your Nutrition Life data can move across with it.
 
