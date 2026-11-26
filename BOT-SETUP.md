@@ -15,6 +15,10 @@ Nothing here runs until the steps under "What needs your hands" are done. The in
 4. A passing fix becomes a pull request labeled `bot-fix-pr`. You don't need to look at these.
 5. Every Monday at 16:00 UTC (8 AM Pacific), the **Weekly fixes** workflow merges every passing bot fix into one branch and opens or updates one pull request, "Weekly fixes". Merge it and the week's fixes are in, and their issues close. Run it any time from the Actions tab with "Run workflow".
 
+## Run Bug Report
+
+The cyan **Run Bug Report** button at the bottom of the Merge tab in the Dev app starts the fix bot here and in the other bot apps. It works every open report it hasn't tried yet, within the weekly limit, and once it finishes the Weekly fixes pull request is made or updated. That pull request shows up in the Merge tab, so one press and one Merge is the weekly update. From GitHub, Actions > Fix bot > Run workflow with the issue box left empty does the same here.
+
 ## Limits
 
 - The bot never merges, never pushes to `main`, can't change workflows, can't browse the web, and can't run commands. It only edits files; a script does the rest.

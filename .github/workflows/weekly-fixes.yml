@@ -1,12 +1,16 @@
 # Weekly fixes: once a week, every bot fix that passed its tests is merged into one
 # branch, and one pull request goes up. Merging that pull request is the weekly update.
-# Run it any time from the Actions tab with "Run workflow".
+# Run it any time from the Actions tab with "Run workflow". It also runs after "Run Bug Report"
+# in the Dev app's Merge tab, once the fix bot has finished, so that week's fixes are bundled.
 name: Weekly fixes
 
 on:
   schedule:
     - cron: "0 16 * * 1" # Mondays, 16:00 UTC
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Fix bot"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -19,6 +23,9 @@ concurrency:
 
 jobs:
   bundle:
+    # After the fix bot, only when it was started by hand (Run Bug Report or Run workflow),
+    # not after every single report.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

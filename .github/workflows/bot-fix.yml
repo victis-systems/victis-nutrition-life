@@ -2,6 +2,8 @@
 # writes a fix. A script then checks the change and opens a pull request.
 # Add the "bot-fix" label to any issue to have the bot try it (again).
 # Every Monday it also picks up reports that waited because of the weekly limit.
+# "Run Bug Report" in the Dev app's Merge tab starts it with no issue number: it then works
+# every open report it hasn't tried yet, within the weekly limit.
 # Needs the ANTHROPIC_API_KEY repository secret. See BOT-SETUP.md.
 name: Fix bot
 
@@ -13,8 +15,8 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: Issue number to fix
-        required: true
+        description: Issue number to fix (leave empty to work every report not tried yet)
+        required: false
 
 # Each job asks only for what it needs. The job where Claude works can't write anything,
 # the test job holds nothing, and the job that opens the pull request runs none of the
@@ -50,10 +52,14 @@ jobs:
           WEEKLY_CAP: ${{ vars.BOT_WEEKLY_CAP || '3' }}
           EVENT: ${{ github.event_name }}
           EVENT_ISSUE: ${{ github.event.issue.number || inputs.issue }}
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'bot-fix' }}
+          MANUAL: ${{ (github.event_name == 'workflow_dispatch' && inputs.issue != '') || github.event.label.name == 'bot-fix' }}
         run: |
           bash .github/bot/labels.sh
-          if [ "$EVENT" = "schedule" ]; then
+          sweep=false
+          if [ "$EVENT" = "schedule" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ -z "$EVENT_ISSUE" ]; }; then
+            sweep=true
+          fi
+          if [ "$sweep" = "true" ]; then
             candidates="$(gh issue list --state open --label from-user --limit 100 --json number,labels \
               --jq '.[] | select([.labels[].name] | index("bot-tried") | not) | .number' | sort -n)"
           else
@@ -68,7 +74,7 @@ jobs:
             [ "$state" = "OPEN" ] || continue
             if [ "$tried" = "true" ] && [ "$MANUAL" != "true" ]; then continue; fi
             if [ "$used" -ge "$WEEKLY_CAP" ]; then
-              if [ "$EVENT" != "schedule" ]; then
+              if [ "$sweep" != "true" ]; then
                 gh issue comment "$n" --body "The fix bot has used this week's limit of $WEEKLY_CAP tries, so it will pick this up on Monday. To raise the limit, change the BOT_WEEKLY_CAP repository variable."
               fi
               continue
