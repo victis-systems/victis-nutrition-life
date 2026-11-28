@@ -8,6 +8,7 @@ It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS
 
 - **Android only.** Do not add iOS, desktop, or other platform targets.
 - **Bug fixes only, no new features.** This is the free, basic app. New features go in the paid Nutrition app (victis-nutrition). Derek: "Stop adding features to something that was already made more basic."
+- **Web version.** The same files are also hosted at https://nutrition.victis.systems/ so Derek can open and install the app from his phone's browser: "I use the apps through website of PWA." `wrangler.toml`, `scripts/build-site.mjs` and `.github/workflows/deploy-web.yml` put it live from main. It's the same app, not another platform target, and hosting it adds no network call to the app.
 - **No analytics, ads SDKs, or tracking libraries** without the owner's explicit approval.
 - **All data stays on the device.** Do not add accounts, cloud sync, remote storage, or any feature that sends user data off the device.
 - **Secrets never go in the repo.** That includes signing keystores (`.jks`, `.keystore`), key passwords, `local.properties`, `.env` files, and API keys. Check staged files before every commit.
