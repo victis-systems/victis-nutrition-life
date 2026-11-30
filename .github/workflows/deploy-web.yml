@@ -1,4 +1,4 @@
-# Puts the web version of Nutrition Life live at https://nutrition.victis.systems/ every time main changes.
+# Puts the web version of Nutrition Life live at https://nutrition-life.victis.systems/ every time main changes.
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token that can only
 # edit Workers) and CLOUDFLARE_ACCOUNT_ID. Until both are set, this skips
 # itself and does nothing.
