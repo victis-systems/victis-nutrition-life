@@ -41,6 +41,8 @@ GitHub also checks every pull request (the "Android debug build" check). It buil
 
 F-Droid reads the app's listing from `fastlane/metadata/android/en-US/`: `title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/<versionCode>.txt`, and `images/` (the 512x512 icon, the 1024x500 feature graphic and `phoneScreenshots/`). The text matches the Google Play listing. The screenshots there are copies of `store/screenshots/`, so copy them over again when those change. Each new release needs a `changelogs/<versionCode>.txt` and a git tag such as `v1.0.1`, because F-Droid builds from the tag. Nothing in `fastlane/` ships in the app.
 
+F-Droid builds only from readable source. The app's own code is the `<script type="text/x-victis-app">` block in `index.html`, kept as readable JavaScript: edit it there, and don't squeeze it back onto one line.
+
 ## Device checks
 
 `.github/workflows/device-checks.yml` installs the debug app on an emulator with the same made-up sample data and prints its findings to the job log: tap targets smaller than 48dp and buttons TalkBack has no name for, the layout at 200% font size, whether data survives rotating the phone and switching dark mode, whether unsaved typing survives Android closing the app in the background, and whether data survives installing over the existing install. It runs when those checks or `android-app/web-extra/` change, or by hand from the Actions tab. It commits nothing.
