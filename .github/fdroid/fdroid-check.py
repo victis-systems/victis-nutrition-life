@@ -14,13 +14,13 @@ Standard library only, so it runs anywhere Python 3.8+ does. It reads files; it 
 Two levels:
   FIX   F-Droid would reject the app, or it breaks a Victis rule (Google, trackers, code that isn't
         readable source, a missing listing). The check fails.
-  NOTE  Allowed, but it has to be declared or explained (internet use, Google sign-in as the backup,
-        minified libraries). The check still passes.
+  NOTE  Allowed, but it has to be declared or explained (internet use, minified libraries).
+        The check still passes.
 
 A repo with an Android project (an AndroidManifest.xml) must also have a LICENSE and the F-Droid listing.
 A repo without one gets those as notes, because F-Droid can't take it until it has an Android build.
-A Life app is a repo whose name ends in "-life". Life apps keep every byte on the phone, so Google sign-in
-and the internet permission are FIX there, not NOTE.
+A Life app is a repo whose name ends in "-life". Life apps keep every byte on the phone, so the internet
+permission is FIX there, not NOTE. Google sign-in is FIX in every app: no Google at all.
 
 Paid apps keep their code packed as base64 (APP_B64). The check unpacks it and checks the code inside too.
 """
@@ -101,9 +101,7 @@ def scan_text(rel, text, findings, life, where=""):
                     f["file"] == rel + where and f["line"] == n and f["level"] == "FIX" for f in findings[-3:]):
                 continue  # one FIX per line is enough to point at it
             if label == SIGNIN:
-                level = "FIX" if life else "NOTE"
-                label = (SIGNIN + " (Life apps have no accounts)") if life else \
-                        (SIGNIN + " (allowed only as the optional, off-by-default backup in paid apps)")
+                label = SIGNIN + " (no Google at all: paid apps use the phone key, Life apps have no accounts)"
             if label.startswith("Uses the internet") and life:
                 level, label = "FIX", "Internet permission in a Life app (Life apps keep everything on the phone)"
             start = max(0, m.start() - 40)

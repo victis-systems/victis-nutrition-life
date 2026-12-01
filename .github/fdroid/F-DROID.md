@@ -22,9 +22,8 @@ The master copies of this file and the check live in the `victis-systems` repo. 
 - **No Google libraries or services.** No Google Play services, Firebase, Crashlytics, ML Kit, Play billing, Play Core, Google Analytics, Tag Manager, AdMob, reCAPTCHA or any `googleapis.com` API. No `google-services.json` and no `com.google.gms` Gradle plugin. (AndroidX, which every Android app is built on, comes from Google's Maven repository at build time. That's open-source build tooling, not a Google service the app talks to, and F-Droid accepts it.)
 - **No Google Fonts, and no outside font services.** Fonts ship inside the app as files. Nothing loads from `fonts.googleapis.com`, `fonts.gstatic.com`, Typekit, Font Awesome kits, Bunny Fonts or any other font host.
 - **No voice to Google.** Speech recognition runs on the phone. In the browser that means asking for on-device recognition (`processLocally`), and hiding the mic when the phone can't do it. On Android it means the phone's own recogniser.
-- **Two exceptions, and only these two:**
-  - **YouTube links.** An app may link out to a YouTube video. It doesn't embed YouTube's player or load YouTube's scripts.
-  - **Google sign-in, in paid apps only.** The phone key is the standard sign-in. Google sign-in may exist only as an optional backup the person turns on themselves: off by default, done in the browser, never with Google Play services. Life apps have no accounts and no sign-in at all.
+- **No Google sign-in.** Not as the main sign-in and not as a backup. Paid apps sign in with the phone key. Life apps have no accounts and no sign-in at all.
+- **One exception: YouTube links.** An app may link out to a YouTube video. It doesn't embed YouTube's player or load YouTube's scripts.
 
 ### 3. No tracking
 
@@ -73,12 +72,12 @@ Ask for only what the app needs, and list every permission in the repo's build n
 
 `tools/fdroid-check.py` reads the repo and reports two levels:
 
-- **FIX** fails the check: Google libraries and services, Firebase, Google Fonts and outside font hosts, trackers and analytics, voice sent to Google, packed or prebuilt code, code loaded from a CDN, a self-updater, and, once a repo has an Android build, a missing `LICENSE` or listing. In a Life app, Google sign-in and the internet permission are FIX too.
-- **NOTE** passes but shows up in the check's summary: Google sign-in in a paid app (check it is the off-by-default backup), the internet permission in a paid app (check the disclosure), and minified library copies.
+- **FIX** fails the check: Google libraries and services, Firebase, Google Fonts and outside font hosts, trackers and analytics, voice sent to Google, packed or prebuilt code, code loaded from a CDN, a self-updater, and, once a repo has an Android build, a missing `LICENSE` or listing. Google sign-in is FIX in every app. In a Life app, the internet permission is FIX too.
+- **NOTE** passes but shows up in the check's summary: the internet permission in a paid app (check the disclosure), and minified library copies.
 
 A repo with no Android build yet gets the `LICENSE` and listing items as notes, because F-Droid can't take it until it has one.
 
-The check can't judge everything. These need a person's eyes before an app goes to F-Droid: that Google sign-in is really off by default, that the online disclosure matches what the app really sends, and that the build is reproducible.
+The check can't judge everything. These need a person's eyes before an app goes to F-Droid: that the online disclosure matches what the app really sends, and that the build is reproducible.
 
 Run it yourself from a repo folder:
 
