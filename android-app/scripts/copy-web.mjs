@@ -44,7 +44,7 @@ for (const f of optional) {
 }
 // Any other script, stylesheet or data file the page keeps next to
 // index.html (for example a local jszip.min.js) comes along too.
-const skip = new Set(["sw.js", "package.json", "package-lock.json"]);
+const skip = new Set(["sw.js", "package.json", "package-lock.json", "playwright.config.js"]);
 for (const f of readdirSync(repoDir)) {
   if (skip.has(f) || existsSync(join(www, f))) continue;
   if (!/\.(js|mjs|css|json)$/i.test(f)) continue;

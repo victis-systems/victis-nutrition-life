@@ -37,6 +37,10 @@ GitHub also checks every pull request (the "Android debug build" check). It buil
 
 `.github/workflows/store-screenshots.yml` opens the debug app on a phone-size emulator (1080x1920), loads the made-up sample data from `store/screenshot-plan.cjs`, takes each shot listed there and commits the PNGs to `store/screenshots/` on the same branch. It runs when the latest commit changes that plan or the scripts in `.github/scripts/store-screenshots.*`, or by hand from the Actions tab. A commit that only swaps PNGs doesn't start a run, so a shot you put back by hand stays. GitHub lists the checks for the bot's own commit as waiting for approval; they can be ignored. Nothing in `store/` ships in the app.
 
+## F-Droid listing
+
+F-Droid reads the app's listing from `fastlane/metadata/android/en-US/`: `title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/<versionCode>.txt`, and `images/` (the 512x512 icon, the 1024x500 feature graphic and `phoneScreenshots/`). The text matches the Google Play listing. The screenshots there are copies of `store/screenshots/`, so copy them over again when those change. Each new release needs a `changelogs/<versionCode>.txt` and a git tag such as `v1.0.1`, because F-Droid builds from the tag. Nothing in `fastlane/` ships in the app.
+
 ## Device checks
 
 `.github/workflows/device-checks.yml` installs the debug app on an emulator with the same made-up sample data and prints its findings to the job log: tap targets smaller than 48dp and buttons TalkBack has no name for, the layout at 200% font size, whether data survives rotating the phone and switching dark mode, whether unsaved typing survives Android closing the app in the background, and whether data survives installing over the existing install. It runs when those checks or `android-app/web-extra/` change, or by hand from the Actions tab. It commits nothing.
