@@ -239,6 +239,8 @@
         this._active = false;
         this.stop();
       };
+      // Marks this one as on-device, so the page offers voice entry with it.
+      VictisSpeechRecognition.onDevice = true;
       window.SpeechRecognition = VictisSpeechRecognition;
     }
   } catch (e) { /* ignore */ }

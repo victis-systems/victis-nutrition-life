@@ -7736,28 +7736,53 @@ function MilestonePopup({ milestone, onClose, profile }) {
     ),
   );
 }
+// Voice entry only ever uses speech recognition that runs on the phone. Chrome's normal one sends the audio to Google.
+function victisSpeechCtor() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  if (SR.onDevice === true) return SR;
+  if (SR.prototype && "processLocally" in SR.prototype && typeof SR.available === "function") return SR;
+  return null;
+}
+// Checked when the mic is tapped, not at page load (calling it at load crashed Chromium in the browser tests).
+function victisLocalSpeech(SR) {
+  if (SR.onDevice === true) return Promise.resolve(true);
+  try {
+    return Promise.resolve(SR.available({ langs: ["en-US"], processLocally: true })).then(
+      (s) => s === "available",
+      () => false,
+    );
+  } catch (e) {
+    return Promise.resolve(false);
+  }
+}
 function MicButton({ onResult }) {
   const [listening, setListening] = React.useState(false);
-  const [supported] = React.useState(
-    () => !!(window.SpeechRecognition || window.webkitSpeechRecognition),
-  );
+  const [SR] = React.useState(victisSpeechCtor);
+  const supported = !!SR;
   const recRef = React.useRef(null);
   const startListening = () => {
     if (!supported) return;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const rec = new SR();
-    recRef.current = rec;
-    rec.continuous = false;
-    rec.interimResults = false;
-    rec.lang = "en-US";
-    rec.onstart = () => setListening(true);
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    rec.onresult = (e) => {
-      onResult(e.results[0][0].transcript);
-      setListening(false);
-    };
-    rec.start();
+    victisLocalSpeech(SR).then((ok) => {
+      if (!ok) {
+        alert("Voice input only works when your phone can turn speech into text by itself, and it can't right now. Please type it instead.");
+        return;
+      }
+      const rec = new SR();
+      if (SR.onDevice !== true) rec.processLocally = true;
+      recRef.current = rec;
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.onstart = () => setListening(true);
+      rec.onend = () => setListening(false);
+      rec.onerror = () => setListening(false);
+      rec.onresult = (e) => {
+        onResult(e.results[0][0].transcript);
+        setListening(false);
+      };
+      rec.start();
+    });
   };
   const stopListening = () => {
     if (recRef.current) recRef.current.stop();
@@ -7770,9 +7795,9 @@ function MicButton({ onResult }) {
       onClick: listening ? stopListening : startListening,
       "aria-label": listening
         ? "Stop voice input"
-        : "Voice input, uses your phone's speech service",
+        : "Voice input, stays on your phone",
       title:
-        "Voice input uses your phone's speech service, which may process the audio online",
+        "Voice input is turned into text on your phone and never sent anywhere",
       style: {
         width: 48,
         height: 48,
