@@ -12,6 +12,7 @@ It is built from Victis Life's code and shows only the Meals tab (`window.VICTIS
 - **No analytics, ads SDKs, or tracking libraries** without the owner's explicit approval.
 - **All data stays on the device.** Do not add accounts, cloud sync, remote storage, or any feature that sends user data off the device.
 - **Secrets never go in the repo.** That includes signing keystores (`.jks`, `.keystore`), key passwords, `local.properties`, `.env` files, and API keys. Check staged files before every commit.
+- **Built for F-Droid.** Every Victis app follows the F-Droid standard in `.github/fdroid/F-DROID.md` (master copy in the victis-systems repo). The "F-Droid check" on every pull request enforces it: keep it green.
 
 ## Existing network calls
 
