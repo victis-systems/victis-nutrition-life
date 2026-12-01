@@ -40,11 +40,11 @@ Voice entry is optional. The first time you tap the microphone button, Android a
 
 ## The web version
 
-You can also open Nutrition Life in your phone's browser at https://nutrition.victis.systems/ and add it to your home screen. It's the same app.
+You can also open Nutrition Life in your phone's browser at https://nutrition-life.victis.systems/ and add it to your home screen. It's the same app.
 
 - **Getting the app.** The first time you open the page, and when an update is out, your browser downloads Nutrition Life's files from Victis's site, which Cloudflare hosts. Like any website, Cloudflare sees that request, including your IP address and the kind of browser you use. Victis doesn't turn on logs or visitor statistics for this site and keeps no record of who visits. Once it's loaded, the app works with no connection.
 - **Your data.** What you enter is saved only in your browser's storage on your phone, and isn't sent to Victis or anyone else. It's kept apart from the Android app, so the two don't share entries. Backups and exports are files your browser saves on your phone, and Victis never receives a copy.
-- **Deleting your data.** To erase everything from the web version, clear this site's data in your browser's settings. In Chrome that's Settings, then Site settings, then All sites, then nutrition.victis.systems, then Delete data. Removing the home-screen icon alone doesn't delete it.
+- **Deleting your data.** To erase everything from the web version, clear this site's data in your browser's settings. In Chrome that's Settings, then Site settings, then All sites, then nutrition-life.victis.systems, then Delete data. Removing the home-screen icon alone doesn't delete it.
 - **Voice entry.** In the web version, the microphone button uses your browser's speech feature instead of Android's. Chrome sends what you say to Google to turn it into text, and it needs a connection. You can type instead.
 
 ## Your backups

@@ -1,4 +1,4 @@
-# Hosts the web version of Nutrition Life at https://nutrition.victis.systems/ so it can be opened in a
+# Hosts the web version of Nutrition Life at https://nutrition-life.victis.systems/ so it can be opened in a
 # phone's browser and installed from there. Static files only: no Worker code,
 # no logs, nothing stored about visitors. The Cloudflare account comes from the
 # signed-in Wrangler (on the PC) or CLOUDFLARE_ACCOUNT_ID (in GitHub Actions),
@@ -10,7 +10,7 @@ preview_urls = false
 send_metrics = false
 
 routes = [
-  { pattern = "nutrition.victis.systems", custom_domain = true }
+  { pattern = "nutrition-life.victis.systems", custom_domain = true }
 ]
 
 [build]
