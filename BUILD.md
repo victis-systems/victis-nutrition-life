@@ -43,6 +43,8 @@ F-Droid reads the app's listing from `fastlane/metadata/android/en-US/`: `title.
 
 F-Droid builds only from readable source. The app's own code is the `<script type="text/x-victis-app">` block in `index.html`, kept as readable JavaScript: edit it there, and don't squeeze it back onto one line.
 
+The web version serves `jszip.min.js` and `xlsx.full.min.js` from the repo root. The app takes the same files from npm instead (`android-app/package.json`, copied in by `scripts/copy-web.mjs`), so F-Droid can delete the repo copies before it builds. When you update one, change both to the same version.
+
 ## Device checks
 
 `.github/workflows/device-checks.yml` installs the debug app on an emulator with the same made-up sample data and prints its findings to the job log: tap targets smaller than 48dp and buttons TalkBack has no name for, the layout at 200% font size, whether data survives rotating the phone and switching dark mode, whether unsaved typing survives Android closing the app in the background, and whether data survives installing over the existing install. It runs when those checks or `android-app/web-extra/` change, or by hand from the Actions tab. It commits nothing.

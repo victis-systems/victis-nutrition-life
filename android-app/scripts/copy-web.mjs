@@ -20,9 +20,9 @@ const files = ["index.html", "manifest.json", "icon-192.png", "icon-512.png", "i
 const optional = ["foods.json"];
 
 // Every cdnjs library the page can load, and where its copy comes from.
-// Nutrition Life's page loads none: its own jszip.min.js and
-// xlsx.full.min.js sit next to index.html and are copied in above. The
-// check below still stops the build if a cdnjs library appears.
+// Nutrition Life's page loads none: its jszip.min.js and xlsx.full.min.js
+// come from localLibs above. The check below still stops the build if a
+// cdnjs library appears.
 const vendored = {};
 
 function fail(msg) {
@@ -42,15 +42,35 @@ for (const f of optional) {
   const src = join(repoDir, f);
   if (existsSync(src)) cpSync(src, join(www, f));
 }
+// Third-party libraries the page loads from next to index.html. The web
+// version serves the copies in the repo root; the app takes the same files
+// from npm (node_modules), so its build never relies on prebuilt files
+// committed to the repo. The repo copies are byte-for-byte the npm ones.
+const localLibs = {
+  "jszip.min.js": "node_modules/jszip/dist/jszip.min.js",
+  "xlsx.full.min.js": "node_modules/xlsx/dist/xlsx.full.min.js",
+};
 // Any other script, stylesheet or data file the page keeps next to
-// index.html (for example a local jszip.min.js) comes along too.
-const skip = new Set(["sw.js", "package.json", "package-lock.json", "playwright.config.js"]);
+// index.html comes along too.
+const skip = new Set(["sw.js", "package.json", "package-lock.json", "playwright.config.js", ...Object.keys(localLibs)]);
 for (const f of readdirSync(repoDir)) {
   if (skip.has(f) || existsSync(join(www, f))) continue;
   if (!/\.(js|mjs|css|json)$/i.test(f)) continue;
   if (!statSync(join(repoDir, f)).isFile()) continue;
   cpSync(join(repoDir, f), join(www, f));
   console.log("copy-web: also copied " + f);
+}
+
+// Copy in the local libraries the page loads, from node_modules.
+{
+  const page = readFileSync(join(repoDir, "index.html"), "utf8");
+  for (const [name, from] of Object.entries(localLibs)) {
+    if (!page.includes(`"${name}"`) && !page.includes(`'${name}'`)) continue;
+    const src = join(appDir, from);
+    if (!existsSync(src)) fail(`${from} not found. Run "npm ci" first.`);
+    cpSync(src, join(www, name));
+    console.log("copy-web: copied " + name + " from " + from);
+  }
 }
 
 // Inject the Android glue script right after the viewport meta tag, before any
