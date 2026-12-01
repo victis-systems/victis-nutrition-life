@@ -5,6 +5,7 @@
     python3 fdroid-check.py <repo folder> --repo-name NAME     # name used to tell Life apps apart (default: folder name)
     python3 fdroid-check.py <repo folder> --github             # also prints GitHub annotations and a job summary
     python3 fdroid-check.py <repo folder> --json
+    python3 fdroid-check.py <repo folder> --baseline <base folder>   # a pull request: fail only on what it adds
 
 The master copy lives in victis-systems/tools/fdroid-check.py. Each app repo carries a copy in
 .github/fdroid/. Change the master, then copy it to every app repo, so they all check the same rules.
@@ -21,6 +22,10 @@ A repo with an Android project (an AndroidManifest.xml) must also have a LICENSE
 A repo without one gets those as notes, because F-Droid can't take it until it has an Android build.
 A Life app is a repo whose name ends in "-life". Life apps keep every byte on the phone, so the internet
 permission is FIX there, not NOTE. Google sign-in is FIX in every app: no Google at all.
+
+With --baseline (the workflow passes the pull request's base commit), a FIX that is already on the base
+branch is listed as "already on main" and doesn't fail the check. So a pull request fails only on problems
+it brings in, and an old problem never blocks unrelated work. Runs on main itself still report everything.
 
 Paid apps keep their code packed as base64 (APP_B64). The check unpacks it and checks the code inside too.
 """
@@ -198,25 +203,40 @@ def main():
         i = argv.index("--repo-name")
         name = argv[i + 1] if i + 1 < len(argv) else None
         del argv[i:i + 2]
+    baseline = None
+    if "--baseline" in argv:
+        i = argv.index("--baseline")
+        baseline = argv[i + 1] if i + 1 < len(argv) else None
+        del argv[i:i + 2]
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 1:
-        print("usage: fdroid-check.py <repo folder> [--repo-name NAME] [--github] [--json]")
+        print("usage: fdroid-check.py <repo folder> [--repo-name NAME] [--baseline BASE] [--github] [--json]")
         sys.exit(2)
     r = check(args[0], name)
+    if baseline and os.path.isdir(baseline):
+        # Same problem, same file, same line of code: it was there before this pull request.
+        def key(f):
+            return (f["what"], f["file"], f["text"].strip())
+        before = {key(f) for f in check(baseline, r["repo"])["findings"] if f["level"] == "FIX"}
+        for f in r["findings"]:
+            if f["level"] == "FIX" and key(f) in before:
+                f["level"] = "OLD"
     fixes = [f for f in r["findings"] if f["level"] == "FIX"]
+    old = [f for f in r["findings"] if f["level"] == "OLD"]
     notes = [f for f in r["findings"] if f["level"] == "NOTE"]
     if "--json" in argv:
         print(json.dumps(r, indent=2))
     else:
         kind = "Life app" if r["life_app"] else "app"
         print(f"{r['repo']} ({kind}, {'Android build' if r['android'] else 'no Android build yet'}): "
-              f"{len(fixes)} to fix, {len(notes)} notes ({r['files']} files checked)")
-        for f in fixes + notes:
+              f"{len(fixes)} to fix" + (f", {len(old)} already on main" if baseline else "") +
+              f", {len(notes)} notes ({r['files']} files checked)")
+        for f in fixes + old + notes:
             loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
             print(f"  {f['level']:4} {f['what']}" + (f"  [{loc}]" if loc else "") + (f"  {f['text']}" if f["text"] else ""))
     if "--github" in argv:
-        for f in fixes + notes:
-            kind = "error" if f["level"] == "FIX" else "notice"
+        for f in fixes + old + notes:
+            kind = {"FIX": "error", "OLD": "warning"}.get(f["level"], "notice")
             file_part = f"file={f['file'].split(' (inside')[0]}" + (f",line={f['line']}" if f["line"] else "") if f["file"] else ""
             print(f"::{kind} {file_part}::{esc(f['what'])}")
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -224,10 +244,17 @@ def main():
             with open(summary, "a", encoding="utf-8") as fh:
                 fh.write(f"## F-Droid check: {'passed' if not fixes else str(len(fixes)) + ' to fix'}\n\n")
                 fh.write("The rules are in F-DROID.md (copy in `.github/fdroid/`).\n\n")
-                for f in fixes + notes:
+                def line(f, label):
                     loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
-                    fh.write(f"- **{f['level']}** {f['what']}" + (f" (`{loc}`)" if loc else "") + "\n")
-                if not fixes and not notes:
+                    fh.write(f"- **{label}** {f['what']}" + (f" (`{loc}`)" if loc else "") + "\n")
+                for f in fixes + notes:
+                    line(f, f["level"])
+                if old:
+                    fh.write(f"\n### Already on main ({len(old)}), not from this pull request\n\n"
+                             "These still break the standard and need their own fix, but they don't fail this check.\n\n")
+                    for f in old:
+                        line(f, "FIX")
+                if not fixes and not notes and not old:
                     fh.write("Nothing found.\n")
     sys.exit(1 if fixes else 0)
 

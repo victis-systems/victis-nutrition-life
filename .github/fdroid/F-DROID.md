@@ -77,6 +77,8 @@ Ask for only what the app needs, and list every permission in the repo's build n
 
 A repo with no Android build yet gets the `LICENSE` and listing items as notes, because F-Droid can't take it until it has one.
 
+On a pull request, the check fails only on problems the pull request brings in. A problem that is already on `main` is listed under "Already on main" in the check's summary and doesn't block the merge, so an old problem never holds up unrelated work. It still needs its own fix. A push to `main` reports everything.
+
 The check can't judge everything. These need a person's eyes before an app goes to F-Droid: that the online disclosure matches what the app really sends, and that the build is reproducible.
 
 Run it yourself from a repo folder:
