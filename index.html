@@ -1589,6 +1589,8 @@ function victisParseQty(text) {
       : raw.includes("/")
         ? +raw.split("/")[0] / +raw.split("/")[1]
         : parseFloat(raw);
+    // "1/0" or "0/0" is no amount at all: count it as none.
+    if (!isFinite(qty)) qty = null;
     s = s.replace(num[0], " ");
   } else {
     const w = s.match(
@@ -2048,7 +2050,18 @@ function useStorage(key, initial) {
     (async () => {
       try {
         const r = await window.storage.get(key);
-        if (r) setVal(JSON.parse(r.value));
+        if (r) {
+          let v = JSON.parse(r.value);
+          // Saved data of the wrong shape (a damaged save or a bad restore)
+          // would crash every screen that reads it, so keep the default then.
+          if (Array.isArray(initial)) {
+            if (!Array.isArray(v)) return;
+            v = v.filter((x) => x != null);
+          } else if (initial && typeof initial === "object") {
+            if (!v || typeof v !== "object" || Array.isArray(v)) return;
+          }
+          setVal(v);
+        }
       } catch {}
     })();
   }, [key]);
@@ -2168,7 +2181,7 @@ function ProfileSetup({
   const [tabVisibility, setTabVisibility] = useState(() => {
     try {
       const v = localStorage.getItem("vs_tab_visibility");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -2176,7 +2189,7 @@ function ProfileSetup({
   const [tabPinProtected, setTabPinProtected] = useState(() => {
     try {
       const v = localStorage.getItem("vs_tab_pin_protected");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -2197,7 +2210,7 @@ function ProfileSetup({
   const [parentalControls, setParentalControls] = useState(() => {
     try {
       const v = localStorage.getItem("vs_parental_controls");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -5083,12 +5096,25 @@ function ProfileSetup({
       ),
   );
 }
+// A cell that starts with = + - or @ runs as a formula when the CSV is opened
+// in a spreadsheet, so it gets a leading ' (numbers like -5 are left alone).
+// The CSV importers take the ' off again.
+function victisCsvText(cell) {
+  const s = String(cell ?? "");
+  return /^[=+\-@\t\r]/.test(s) && !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)
+    ? "'" + s
+    : s;
+}
+function victisCsvCell(s) {
+  s = s.trim();
+  return /^'[=+\-@\t\r]/.test(s) ? s.slice(1).trim() : s;
+}
 function makeCSV(rows) {
   return rows
     .map((r) =>
       r
         .map((cell) => {
-          const s = String(cell ?? "");
+          const s = victisCsvText(cell);
           return s.includes(",") ||
             s.includes('"') ||
             s.includes(String.fromCharCode(10))
@@ -5104,7 +5130,7 @@ function downloadCSV(filename, rows) {
     .map((r) =>
       r
         .map((cell) => {
-          const s = String(cell ?? "");
+          const s = victisCsvText(cell);
           return s.includes(",") || s.includes('"') || s.includes("\n")
             ? '"' + s.replace(/"/g, '""') + '"'
             : s;
@@ -5631,15 +5657,18 @@ function ExportModal({
                         for (let i = 0; i < line.length; i++) {
                           const ch = line[i];
                           if (ch === '"') {
-                            inQ = !inQ;
+                            if (inQ && line[i + 1] === '"') {
+                              cur += '"';
+                              i++;
+                            } else inQ = !inQ;
                           } else if (ch === "," && !inQ) {
-                            result.push(cur.trim());
+                            result.push(victisCsvCell(cur));
                             cur = "";
                           } else {
                             cur += ch;
                           }
                         }
-                        result.push(cur.trim());
+                        result.push(victisCsvCell(cur));
                         return result;
                       };
                       const headers = parseL(lines[0]);
@@ -5836,15 +5865,18 @@ function ExportModal({
                       for (let i = 0; i < line.length; i++) {
                         const ch = line[i];
                         if (ch === '"') {
-                          inQuotes = !inQuotes;
+                          if (inQuotes && line[i + 1] === '"') {
+                            current += '"';
+                            i++;
+                          } else inQuotes = !inQuotes;
                         } else if (ch === "," && !inQuotes) {
-                          result.push(current.trim());
+                          result.push(victisCsvCell(current));
                           current = "";
                         } else {
                           current += ch;
                         }
                       }
-                      result.push(current.trim());
+                      result.push(victisCsvCell(current));
                       return result;
                     };
                     const headers = parseCSVLine(lines[0]);
@@ -6926,27 +6958,44 @@ function victisMergeList(prev, incoming, keyOf) {
   );
   return { list: [...(prev || []), ...add], added: add.length };
 }
+// A restored entry the app shows must be an object whose shown fields are
+// plain values (and a list of food items), or showing it crashes the app; log
+// entries also need a text date.
+const VICTIS_SHOWN_FIELDS = "id date type meal desc label serving calories protein carbs fat fiber amount v unit name".split(" ");
+function victisPlainRow(x, needDate) {
+  return (
+    !!x &&
+    typeof x === "object" &&
+    !Array.isArray(x) &&
+    (!needDate || typeof x.date === "string") &&
+    VICTIS_SHOWN_FIELDS.every((k) => x[k] == null || typeof x[k] !== "object") &&
+    (x.foodItems == null ||
+      (Array.isArray(x.foodItems) &&
+        x.foodItems.every((it) => it && typeof it === "object")))
+  );
+}
 function victisRestoreBackup(d, cur, set, results) {
   if (!d || typeof d !== "object")
     throw new Error("not a Nutrition Life backup");
+  const rows = (a) => a.filter((x) => victisPlainRow(x, true));
   const foodKey = (e) =>
     e.id != null
       ? "i" + e.id
       : [e.date, e.meal, e.desc || e.label, e.type].join("|");
   if (Array.isArray(d.nutritionLog)) {
-    const m = victisMergeList(cur.nutritionLog, d.nutritionLog, foodKey);
+    const m = victisMergeList(cur.nutritionLog, rows(d.nutritionLog), foodKey);
     set.setNutritionLog(m.list);
     results.push("✓ food log: " + m.added + " added");
   }
   if (Array.isArray(d.waterLog)) {
-    const m = victisMergeList(cur.waterLog, d.waterLog, (w) =>
+    const m = victisMergeList(cur.waterLog, rows(d.waterLog), (w) =>
       w.id != null ? "i" + w.id : w.date + "|" + w.amount,
     );
     set.setWaterLog(m.list);
     results.push("✓ water: " + m.added + " added");
   }
   if (Array.isArray(d.weights)) {
-    const m = victisMergeList(cur.weights, d.weights, (w) => w.date);
+    const m = victisMergeList(cur.weights, rows(d.weights), (w) => w.date);
     set.setWeights(
       m.list.sort((a, b) => String(a.date).localeCompare(String(b.date))),
     );
@@ -6956,7 +7005,7 @@ function victisRestoreBackup(d, cur, set, results) {
     const list = [...(cur.foods || [])];
     let n = 0;
     d.customFoods.forEach((f) => {
-      if (!f) return;
+      if (!victisPlainRow(f, false)) return;
       const i =
         f.id != null
           ? list.findIndex((x) => x && x.id === f.id)
@@ -6974,16 +7023,17 @@ function victisRestoreBackup(d, cur, set, results) {
     set.setFoods(list);
     results.push("✓ custom foods: " + n);
   }
-  if (
-    d.profile &&
-    typeof d.profile === "object" &&
-    Object.keys(d.profile).length
-  ) {
+  const prof = {};
+  if (d.profile && typeof d.profile === "object" && !Array.isArray(d.profile))
+    Object.keys(d.profile).forEach((k) => {
+      const v = d.profile[k];
+      if (v === null || typeof v !== "object") prof[k] = v;
+    });
+  if (Object.keys(prof).length) {
     set.setProfile((p) => ({
       ...(p || {}),
-      ...d.profile,
-      lightMode:
-        p && p.lightMode !== undefined ? p.lightMode : d.profile.lightMode,
+      ...prof,
+      lightMode: p && p.lightMode !== undefined ? p.lightMode : prof.lightMode,
     }));
     results.push("✓ settings restored");
   }
@@ -8004,7 +8054,14 @@ function Nutrition({
               "button",
               {
                 onClick: () =>
-                  setLog((prev) => (prev || []).filter((x) => x.id !== e.id)),
+                  setLog((prev) => {
+                    // Remove only this entry: entries restored without an id,
+                    // or sharing one, all went at once when matched by id.
+                    const list = prev || [];
+                    return list.includes(e)
+                      ? list.filter((x) => x !== e)
+                      : list.filter((x) => x.id !== e.id);
+                  }),
                 "aria-label": "Delete " + e.desc,
                 title: "Delete",
                 style: {
@@ -9126,7 +9183,7 @@ function App() {
   const [tabVisibility, setTabVisibility] = React.useState(() => {
     try {
       const v = localStorage.getItem("vs_tab_visibility");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -9134,7 +9191,7 @@ function App() {
   const [tabPinProtected, setTabPinProtected] = React.useState(() => {
     try {
       const v = localStorage.getItem("vs_tab_pin_protected");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -9155,7 +9212,7 @@ function App() {
   const [parentalControls, setParentalControls] = React.useState(() => {
     try {
       const v = localStorage.getItem("vs_parental_controls");
-      return v ? JSON.parse(v) : {};
+      return (v && JSON.parse(v)) || {};
     } catch (e) {
       return {};
     }
@@ -9167,11 +9224,11 @@ function App() {
   const refreshVisibility = () => {
     try {
       const v = localStorage.getItem("vs_tab_visibility");
-      if (v) setTabVisibility(JSON.parse(v));
+      if (v) setTabVisibility(JSON.parse(v) || {});
       const p = localStorage.getItem("vs_tab_pin_protected");
-      if (p) setTabPinProtected(JSON.parse(p));
+      if (p) setTabPinProtected(JSON.parse(p) || {});
       const pc = localStorage.getItem("vs_parental_controls");
-      if (pc) setParentalControls(JSON.parse(pc));
+      if (pc) setParentalControls(JSON.parse(pc) || {});
     } catch (e) {}
   };
   useEffect(() => {
@@ -9182,9 +9239,15 @@ function App() {
   useEffect(() => {
     const h = (e) => {
       const k = e.detail && e.detail.metric ? 29.5735 : 1 / 29.5735;
+      // Whole ml, but oz to 3 decimals: rounding oz to whole numbers lost up to
+      // half an ounce each time the units were switched (250 ml came back as 237).
+      const dp = e.detail && e.detail.metric ? 1 : 1000;
       const cv = (w) =>
         w && w.amount != null && !isNaN(parseFloat(w.amount))
-          ? { ...w, amount: Math.round(parseFloat(w.amount) * k) }
+          ? {
+              ...w,
+              amount: Math.round(parseFloat(w.amount) * k * dp) / dp,
+            }
           : w;
       setWaterLog((prev) => (prev || []).map(cv));
       setNutritionLog((prev) =>
