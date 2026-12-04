@@ -2047,7 +2047,7 @@ function useStorage(key, initial) {
   const keyRef = React.useRef(key);
   keyRef.current = key;
   useEffect(() => {
-    (async () => {
+    const load = async (fromOtherTab) => {
       try {
         const r = await window.storage.get(key);
         if (r) {
@@ -2061,9 +2061,17 @@ function useStorage(key, initial) {
             if (!v || typeof v !== "object" || Array.isArray(v)) return;
           }
           setVal(v);
-        }
+        } else if (fromOtherTab) setVal(initial);
       } catch {}
-    })();
+    };
+    load(false);
+    // Nutrition Life open in a second tab saved a change: pick it up, so this
+    // tab doesn't write its older copy over it.
+    const onStorage = (e) => {
+      if (e.key === key || e.key === null) load(true);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [key]);
   const save = useCallback(async (v) => {
     setVal((prev) => {
@@ -2240,7 +2248,11 @@ function ProfileSetup({
     const h = hashPin(pin);
     setAppPin(h);
     if (pin) localStorage.setItem("vs_app_pin", h);
-    else localStorage.removeItem("vs_app_pin");
+    else {
+      localStorage.removeItem("vs_app_pin");
+      localStorage.removeItem("vs_app_pin_fails");
+      localStorage.removeItem("vs_app_pin_wait_until");
+    }
   };
   const saveMasterPin = (pin) => {
     const h = hashPin(pin);
@@ -5613,17 +5625,84 @@ function ExportModal({
                 input.onchange = async (e) => {
                   const file = e.target.files[0];
                   if (!file) return;
-                  if (!window.JSZip) {
-                    await new Promise((resolve, reject) => {
-                      const s = document.createElement("script");
-                      s.src = "jszip.min.js";
-                      s.onload = resolve;
-                      s.onerror = reject;
-                      document.head.appendChild(s);
+                  if (!window.JSZip)
+                    try {
+                      await new Promise((resolve, reject) => {
+                        const s = document.createElement("script");
+                        s.src = "jszip.min.js";
+                        s.onload = resolve;
+                        s.onerror = () => {
+                          try {
+                            s.remove();
+                          } catch (x) {}
+                          reject(new Error("offline"));
+                        };
+                        document.head.appendChild(s);
+                      });
+                    } catch (e) {
+                      setImportStatus({
+                        ok: false,
+                        msg: "The backup tool didn't load. Close Nutrition Life, open it again and try once more. Nothing was changed.",
+                      });
+                      return;
+                    }
+                  // A Nutrition Life backup is small. Refuse a ZIP, or a file in
+                  // it that restore reads, far too big to be one (a zip bomb, or
+                  // the wrong ZIP) before it is unpacked into the phone's memory.
+                  const VX_MAX_ZIP = 50 * 1024 * 1024;
+                  const VX_MAX_ENTRY = 20 * 1024 * 1024;
+                  const vxTooBig = () =>
+                    setImportStatus({
+                      ok: false,
+                      msg: "That file is too big to be a Nutrition Life backup. Nothing was changed.",
                     });
+                  if (file.size > VX_MAX_ZIP) {
+                    vxTooBig();
+                    return;
                   }
                   try {
                     const zip = await window.JSZip.loadAsync(file);
+                    const tooBig = Object.values(zip.files).some(
+                      (f) =>
+                        !f.dir &&
+                        /\.(json|csv|jpg)$/i.test(f.name) &&
+                        f._data &&
+                        f._data.uncompressedSize > VX_MAX_ENTRY,
+                    );
+                    if (tooBig) {
+                      vxTooBig();
+                      return;
+                    }
+                    // Unpack a file as text, but stop at VX_MAX_ENTRY even if
+                    // the ZIP lied about its size; an oversized file is skipped.
+                    let vxSkippedBig = false;
+                    const readText = (entry) =>
+                      new Promise((resolve) => {
+                        const parts = [];
+                        let n = 0;
+                        let over = false;
+                        const st = entry.internalStream("string");
+                        st.on("data", (c) => {
+                          if (over) return;
+                          n += c.length;
+                          if (n > VX_MAX_ENTRY) {
+                            over = true;
+                            vxSkippedBig = true;
+                            st.pause();
+                            resolve("");
+                            return;
+                          }
+                          parts.push(c);
+                        })
+                          .on("error", () => {
+                            over || resolve("");
+                            over = true;
+                          })
+                          .on("end", () => {
+                            over || resolve(parts.join(""));
+                          })
+                          .resume();
+                      });
                     const results = [];
                     const vxCur = { nutritionLog, waterLog, weights, foods };
                     const vxSet = {
@@ -5638,8 +5717,13 @@ function ExportModal({
                     );
                     let vxBkDone = false;
                     if (vxBk) {
+                      const vxText = await readText(zip.files[vxBk]);
+                      if (vxSkippedBig) {
+                        vxTooBig();
+                        return;
+                      }
                       victisRestoreBackup(
-                        JSON.parse(await zip.files[vxBk].async("text")),
+                        JSON.parse(vxText),
                         vxCur,
                         vxSet,
                         results,
@@ -5685,7 +5769,8 @@ function ExportModal({
                       const name = filename.toLowerCase();
                       if (vxBkDone && !name.endsWith(".jpg")) continue;
                       if (name.endsWith(".csv")) {
-                        const text = await zipEntry.async("text");
+                        const text = await readText(zipEntry);
+                        if (!text.trim()) continue;
                         const { h, rows } = parseCSV(text);
                         if (
                           victisImportCSV(name, h, rows, vxCur, vxSet, results)
@@ -5751,7 +5836,7 @@ function ExportModal({
                             "✓ measurements: " + entries.length + " entries",
                           );
                         } else if (name.includes("profile")) {
-                          const text2 = await zipEntry.async("text");
+                          const text2 = await readText(zipEntry);
                           try {
                             const p = JSON.parse(text2);
                             if (p.gender) {
@@ -5793,6 +5878,10 @@ function ExportModal({
                         results.push("✓ After photo restored (" + date + ")");
                       }
                     }
+                    vxSkippedBig &&
+                      results.push(
+                        "✗ a file in the backup was too big and was skipped",
+                      );
                     setImportStatus({
                       ok: true,
                       msg:
@@ -7141,9 +7230,35 @@ function VictisAppLock() {
   const pinNow = () => loadPinKey("vs_app_pin");
   const [locked, setLocked] = useState(() => !!pinNow());
   const [input, setInput] = useState("");
-  const [error, setError] = useState("");
-  const [tries, setTries] = useState(0);
-  const [waitUntil, setWaitUntil] = useState(0);
+  // Wrong tries and the wait after five are kept on the phone, so closing and
+  // reopening the app doesn't give five more tries straight away.
+  const FAILS_KEY = "vs_app_pin_fails";
+  const WAIT_KEY = "vs_app_pin_wait_until";
+  const [tries, setTries] = useState(() => {
+    try {
+      return parseInt(localStorage.getItem(FAILS_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [waitUntil, setWaitUntil] = useState(() => {
+    try {
+      const t = parseInt(localStorage.getItem(WAIT_KEY)) || 0;
+      // Never longer than 30 seconds from now, even if the phone's clock was moved.
+      return t > Date.now() ? Math.min(t, Date.now() + 3e4) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const forgetPinFails = () => {
+    try {
+      localStorage.removeItem(FAILS_KEY);
+      localStorage.removeItem(WAIT_KEY);
+    } catch {}
+  };
+  const [error, setError] = useState(() =>
+    waitUntil ? "Too many tries. Wait 30 seconds." : "",
+  );
   const [, tick] = useState(0);
   useEffect(() => {
     let hiddenAt = 0;
@@ -7164,6 +7279,7 @@ function VictisAppLock() {
       tick((n) => n + 1);
       if (Date.now() >= waitUntil) {
         setWaitUntil(0);
+        setError("");
         clearInterval(t);
       }
     }, 1e3);
@@ -7178,16 +7294,27 @@ function VictisAppLock() {
       setInput("");
       setError("");
       setTries(0);
+      forgetPinFails();
       return;
     }
     const n = tries + 1;
     setTries(n);
     setInput("");
     if (n >= 5) {
-      setWaitUntil(Date.now() + 3e4);
+      const until = Date.now() + 3e4;
+      setWaitUntil(until);
       setTries(0);
+      try {
+        localStorage.setItem(WAIT_KEY, String(until));
+        localStorage.removeItem(FAILS_KEY);
+      } catch {}
       setError("Too many tries. Wait 30 seconds.");
-    } else setError("That PIN doesn't match. Try again.");
+    } else {
+      try {
+        localStorage.setItem(FAILS_KEY, String(n));
+      } catch {}
+      setError("That PIN doesn't match. Try again.");
+    }
   };
   return React.createElement(
     "div",

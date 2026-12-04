@@ -3,7 +3,7 @@
 const fs = require('fs');
 const JSZip = require('jszip');
 const { test, expect, seedStorage, readStorage, openApp, settle } = require('./fixtures');
-const { RAW, start, logFood, openDataSheet, expectFoodLogCount } = require('./app');
+const { RAW, start, logFood, openSettings, openDataSheet, expectFoodLogCount } = require('./app');
 
 // Noon on Thursday, December 3, 2026 in Los Angeles.
 const NOON = new Date('2026-12-03T20:00:00Z');
@@ -201,5 +201,110 @@ test('deleting one food entry that has no id leaves the others', async ({ page, 
   const { ft_nutrition_log: log } = await readStorage(page, ['ft_nutrition_log']);
   expect(log.map((e) => e.desc)).toEqual(['banana', 'older meal']);
   await expectFoodLogCount(page, expect, 1);
+  expect(errors).toEqual([]);
+});
+
+// ---- Added with the second round of fixes -------------------------------------
+
+/** Pick `file` with the app's own "Import from ZIP" button (no wait for a result). */
+async function pickZip(page, file) {
+  await openDataSheet(page, 'import');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByText(/Import from ZIP/).first().click(),
+  ]);
+  await chooser.setFiles(file);
+}
+
+test('a ZIP that unpacks far too big is refused and changes nothing', async ({ page, errors }, testInfo) => {
+  // Before: restore unpacked any ZIP whole into the phone's memory. Tiny on
+  // disk, 25 MB once unpacked: a small zip bomb.
+  const padded = `{"nutritionLog":[{"id":9101,"date":"${TODAY}","meal":"Lunch","desc":"bomb soup","serving":"Medium"}]}` + ' '.repeat(25 * 1024 * 1024);
+  const zip = new JSZip();
+  zip.file('nutrition_life_backup.json', padded);
+  const file = testInfo.outputPath('too-big.zip');
+  fs.writeFileSync(file, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+  expect(fs.statSync(file).size).toBeLessThan(1024 * 1024);
+
+  await page.clock.setFixedTime(NOON);
+  await start(page);
+  await pickZip(page, file);
+  await expect(page.getByText(/too big to be a Nutrition Life backup\. Nothing was changed\./)).toBeVisible();
+  await page.reload();
+  await openApp(page);
+  const { ft_nutrition_log: saved } = await readStorage(page, ['ft_nutrition_log']);
+  expect((saved || []).map((e) => e.id)).not.toContain(9101);
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('two open copies of the web app do not wipe out each other\'s food log', async ({ page, context }) => {
+  // Before: each tab kept its own copy of the food log and wrote all of it
+  // back, so the second tab's save erased what was logged in the first.
+  await start(page);
+  const other = await context.newPage();
+  await openApp(other);
+  await other.getByText('What did you eat?').waitFor();
+
+  await logFood(page, 'apple', 'Breakfast');
+  await settle(page, 800);
+  await logFood(other, 'banana', 'Lunch');
+  await settle(other, 800);
+
+  const { ft_nutrition_log: log } = await readStorage(page, ['ft_nutrition_log']);
+  expect((log || []).map((e) => e.desc).sort(), JSON.stringify(log)).toEqual(['apple', 'banana']);
+  await page.reload();
+  await openApp(page);
+  await expectFoodLogCount(page, expect, 2);
+  await other.close();
+});
+
+test('closing and opening the app after five wrong PINs still makes you wait', async ({ page, errors }) => {
+  // Before: the wrong-try count and the 30-second wait lived only in memory,
+  // so reopening the app gave five fresh tries straight away.
+  const PIN = '2468';
+  await page.clock.install({ time: NOON });
+  await start(page);
+  await openSettings(page);
+  await page.getByRole('button', { name: '🔒 Privacy' }).click();
+  await page.getByRole('button', { name: 'Set a PIN' }).click();
+  const boxes = page.locator('input[type="password"]');
+  await boxes.nth(0).fill(PIN);
+  await boxes.nth(1).fill(PIN);
+  await page.getByRole('button', { name: 'Set PIN', exact: true }).click();
+  await settle(page);
+
+  await page.reload();
+  await openApp(page);
+  const lock = page.locator('[aria-label="App locked"]');
+  const box = lock.getByLabel('PIN');
+  await expect(lock).toBeVisible();
+  for (const wrong of ['1357', '1111', '2222', '3333']) {
+    await box.fill(wrong);
+    await box.press('Enter');
+    await expect(lock.getByText("That PIN doesn't match")).toBeVisible();
+  }
+  // Close and open the app again, then one more wrong PIN.
+  await page.reload();
+  await openApp(page);
+  await expect(lock).toBeVisible();
+  await box.fill('4444');
+  await box.press('Enter');
+  await expect(lock.getByText('Too many tries. Wait 30 seconds.')).toBeVisible();
+  await expect(box).toBeDisabled();
+
+  // Reopening during the wait keeps the wait.
+  await page.reload();
+  await openApp(page);
+  await expect(lock.getByText('Too many tries. Wait 30 seconds.')).toBeVisible();
+  await expect(box).toBeDisabled();
+
+  // The right PIN opens it once the wait is over, and the count starts again.
+  await page.clock.fastForward(31000);
+  await expect(box).toBeEnabled();
+  await box.fill(PIN);
+  await expect(lock).toHaveCount(0);
+  const saved = await readStorage(page, ['vs_app_pin_fails', 'vs_app_pin_wait_until']);
+  expect(saved).toEqual({});
   expect(errors).toEqual([]);
 });
