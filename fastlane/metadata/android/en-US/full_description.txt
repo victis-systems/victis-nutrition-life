@@ -20,6 +20,10 @@ WHAT YOU DO IN IT
 • Lock the app with a PIN.
 • Save a backup file, then copy it to a computer or a memory card.
 
+WHAT MAKES IT DIFFERENT
+
+Based on a search of F-Droid's public library on 12/4/2026, we found no other food log that lets you type a meal the way you'd say it, like "2 eggs and 1 slice toast", and gives you calories, protein, carbs and fat from a built-in list of 7,736 U.S. government (USDA) foods, with no internet at all. Nutrition Life does it in an app under 5 MB whose only permission is the microphone, for voice entry that's turned into text on the phone. It also logs water and weight against goals you set, and locks with a PIN. It collects no data, has no account and no tracking, uses no Google services, and runs nothing in the background, so it doesn't drain your battery when it's closed.
+
 FREE
 
 Nutrition Life is free. There's nothing to buy and no subscription.
