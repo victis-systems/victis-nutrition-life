@@ -56,7 +56,7 @@ F-Droid reads the store listing from `fastlane/metadata/android/en-US/`:
 | --- | --- |
 | `title.txt` | The app's name |
 | `short_description.txt` | One line, 80 characters at most |
-| `full_description.txt` | The full description, including the online disclosure for paid apps |
+| `full_description.txt` | The full description, including the dated "What makes it different" paragraph (rule 8) and the online disclosure for paid apps |
 | `changelogs/<versionCode>.txt` | What's new in each release, one file per `versionCode` |
 | `images/icon.png` | 512x512 icon |
 | `images/featureGraphic.png` | 1024x500 banner |
@@ -67,6 +67,33 @@ Nothing in `fastlane/` ships in the app.
 ### 7. Permissions
 
 Ask for only what the app needs, and list every permission in the repo's build notes. No `REQUEST_INSTALL_PACKAGES` and no self-updater: F-Droid handles updates.
+
+### 8. What sets it apart: a dated paragraph in every description
+
+Every app's `full_description.txt` carries a short section, headed **WHAT MAKES IT DIFFERENT**, that says what the app does better, backed by a search of F-Droid's library made on the day the app is filed. It names no other app. It states our own standards, the ones the search showed few or no other apps meet.
+
+**Before each filing (and each refile), run the search again:**
+
+1. List every app in the app's F-Droid categories from fdroiddata (`metadata/*.yml` in F-Droid's data repo on GitLab), plus any app whose description mentions the app's main features. F-Droid's own site may be out of reach from the build computer; fdroiddata and web searches limited to f-droid.org work.
+2. Read the F-Droid package page of the closest apps (aim for 5 to 15 per app). Note for each: download size, permissions, whether it has network access, foreground services, notifications, start at boot, wake locks or exact alarms, anti-features, and the features that overlap ours.
+3. Measure our own app: the size of the release APK (or a debug build, which is bigger, when no release exists yet), the permissions and services in the built `AndroidManifest.xml`, and what the code sends over the network.
+
+**What goes where:**
+
+- **Internal notes** (a dated file such as `fdroid/uniqueness-<date>.md` in the project files, and a copy in the Victis Apps Drive folder): the method, our measurements, the competitor list with each app's size, permissions and services, and what none of them does. Other apps' names stay here only.
+- **The description:** one paragraph, in plain words, that opens with the date and the search, says what the app does in one place that the search found nowhere else, then states the standards it meets, each one true and checked:
+  - size, as measured (for example "under 5 MB"), only when there is a build to measure;
+  - the permissions it asks for, or "no permissions at all, not even internet";
+  - no data collected, no account, no tracking, no Google services;
+  - works with no connection;
+  - nothing running in the background, so no battery drain when it's closed (only when the manifest has no services, receivers, wake locks or alarms);
+  - for an app with a paid online feature, when it goes online and exactly what it sends.
+
+The paragraph opens like this:
+
+> Based on a search of F-Droid's public library on 12/4/2026, we found no other budget app that does all of this in one place: ...
+
+Leave out any claim that can't be checked from the build or the code, and any feature the search found elsewhere. If the search turns up an app that now does the same thing, change the paragraph before filing.
 
 ## What the check looks at
 
@@ -79,7 +106,7 @@ A repo with no Android build yet gets the `LICENSE` and listing items as notes, 
 
 On a pull request, the check fails only on problems the pull request brings in. A problem that is already on `main` is listed under "Already on main" in the check's summary and doesn't block the merge, so an old problem never holds up unrelated work. It still needs its own fix. A push to `main` reports everything.
 
-The check can't judge everything. These need a person's eyes before an app goes to F-Droid: that the online disclosure matches what the app really sends, and that the build is reproducible.
+The check can't judge everything. These need a person's eyes before an app goes to F-Droid: that the online disclosure matches what the app really sends, that the build is reproducible, and that the "What makes it different" paragraph is dated and still true on the day of filing.
 
 Run it yourself from a repo folder:
 
