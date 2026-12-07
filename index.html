@@ -395,6 +395,30 @@ function isVictisLifeApp() {
 function victisAppLabel() {
   return "Nutrition Life";
 }
+// The small "Created by Victis Systems" line at the bottom of the main screen.
+// A plain link: the phone's browser opens it (Capacitor hands any outside
+// address to the browser), so the app itself needs no internet for it.
+function victisCreatedBy() {
+  return React.createElement(
+    "div",
+    { className: "victis-created-by", style: { marginTop: 8, lineHeight: 1.5 } },
+    React.createElement(
+      "a",
+      {
+        href: "https://victis.systems",
+        target: "_blank",
+        rel: "noopener noreferrer",
+        style: {
+          color: "var(--c-muted)",
+          textDecoration: "underline",
+          display: "inline-block",
+          padding: "6px 4px",
+        },
+      },
+      "Created by Victis Systems",
+    ),
+  );
+}
 let ALL_FOODS_MASTER = [
   {
     id: "water",
@@ -10308,6 +10332,7 @@ function App() {
                     " v",
                     APP_VERSION,
                   ),
+                  victisCreatedBy(),
                 ),
                 isPhonePreview &&
                   React.createElement(
@@ -10432,6 +10457,7 @@ function App() {
               " v",
               APP_VERSION,
             ),
+            victisCreatedBy(),
           ),
           false,
           false,
