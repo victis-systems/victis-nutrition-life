@@ -12,7 +12,7 @@ The internet permission is optional and is only ever used to send a bug report y
 
 WHAT YOU DO IN IT
 
-• Type meals in plain words. On phones that can turn speech into text without internet, you can say them out loud instead.
+• Type meals in plain words, or say them out loud: speech is turned into text on the phone, with no internet.
 • See a rough count of calories, protein, carbs and fat for each meal.
 • Pick a portion size when you don't know the exact amount.
 • Log the water you drink and your weight when you want to.

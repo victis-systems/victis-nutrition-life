@@ -23,7 +23,7 @@ The master copies of this file and the check live in the `victis-systems` repo. 
 
 - **No Google libraries or services.** No Google Play services, Firebase, Crashlytics, ML Kit, Play billing, Play Core, Google Analytics, Tag Manager, AdMob, reCAPTCHA or any `googleapis.com` API. No `google-services.json` and no `com.google.gms` Gradle plugin. (AndroidX, which every Android app is built on, comes from Google's Maven repository at build time. That's open-source build tooling, not a Google service the app talks to, and F-Droid accepts it.)
 - **No Google Fonts, and no outside font services.** Fonts ship inside the app as files. Nothing loads from `fonts.googleapis.com`, `fonts.gstatic.com`, Typekit, Font Awesome kits, Bunny Fonts or any other font host.
-- **No voice to Google.** Speech recognition runs on the phone. In the browser that means asking for on-device recognition (`processLocally`), and hiding the mic when the phone can't do it. On Android it means the phone's own recogniser.
+- **No Google speech.** Voice entry runs Whisper (an open model) on the device: whisper.cpp in the Android app, Whisper in a worker in a browser. Never the browser's speech recognition (Google's in Chrome, even with `processLocally`) or Android's SpeechRecognizer (Google's on most phones). With no Whisper, the mic stays hidden.
 - **No Google sign-in.** Not as the main sign-in and not as a backup. Paid apps sign in with the phone key. Life apps have no accounts and no sign-in at all.
 - **One exception: YouTube links.** An app may link out to a YouTube video. It doesn't embed YouTube's player or load YouTube's scripts.
 

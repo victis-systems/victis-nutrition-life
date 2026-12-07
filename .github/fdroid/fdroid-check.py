@@ -139,10 +139,12 @@ def scan_text(rel, text, findings, life, where="", ai_blocks=False):
             start = max(0, m.start() - 40)
             snippet = line_l[start:start + 120].strip()
             findings.append({"level": level, "what": label, "file": rel + where, "line": n, "text": snippet})
-    # Speech recognition in a browser or WebView sends the audio to Google unless it is asked to stay on the phone.
-    if re.search(r"webkitSpeechRecognition", text) and not re.search(r"processLocally|VictisSpeech", text):
-        m = re.search(r"webkitSpeechRecognition", text)
-        findings.append({"level": "FIX", "what": "Speech recognition that sends audio to Google (use processLocally)",
+    # No Google speech at all (Derek, 2026-12-07: "please remove Google from all builds"). The browser's speech
+    # recognition is Google's in Chrome, even with processLocally, and so is Android's SpeechRecognizer on most phones.
+    # Voice entry uses Whisper on the device instead.
+    m = re.search(r"webkitSpeechRecognition|processLocally|android\.speech\.SpeechRecognizer|createOnDeviceSpeechRecognizer", text)
+    if m:
+        findings.append({"level": "FIX", "what": "Google speech recognition (use Whisper on the device)",
                          "file": rel + where, "line": find_line(text, m.start()), "text": ""})
 
 
