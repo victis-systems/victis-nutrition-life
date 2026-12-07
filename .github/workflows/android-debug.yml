@@ -34,6 +34,10 @@ jobs:
           cache: npm
           cache-dependency-path: android-app/package-lock.json
 
+      # The CMake and NDK versions build.gradle asks for, to compile whisper.cpp for voice entry.
+      - name: Install CMake and the NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6" "ndk;28.0.13004108" >/dev/null
+
       - name: Install
         working-directory: android-app
         run: npm ci
