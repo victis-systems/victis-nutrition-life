@@ -1,0 +1,16 @@
+{
+  "name": "victis-voice-entry",
+  "private": true,
+  "description": "Voice entry for the browser: Whisper base turns speech into text on the device. Built into ../voice; nothing here loads from outside the app. Never the browser's own speech recognition (Chrome's is Google's). The Android app uses its own whisper.cpp instead.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

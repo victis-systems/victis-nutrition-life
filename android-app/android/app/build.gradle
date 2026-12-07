@@ -9,6 +9,16 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0"
+        // Phones are arm64; x86_64 is for the emulator on a PC.
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+        // Whisper is far too slow unoptimised, so the native code is an optimised build in debug too.
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -37,6 +47,18 @@ android {
         }
         buildTypes.release.signingConfig signingConfigs.release
     }
+    // Voice entry: whisper.cpp and the JNI bridge, built from source (src/main/cpp, and the whisper.cpp submodule).
+    ndkVersion = "28.0.13004108"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+    // The speech model is read straight from the APK, so it must not be compressed.
+    androidResources {
+        noCompress += ["bin"]
+    }
     buildTypes {
         release {
             minifyEnabled false
@@ -61,3 +83,40 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Whisper's English speech model for voice entry (ggml-base.en, 5-bit, OpenAI's Whisper weights, MIT licence, from the
+// whisper.cpp project on Hugging Face, pinned to one commit; the same file as Victis Sleep's). It's downloaded once at
+// build time, checked against its SHA-256, and packed into the app, so the app itself never downloads anything for
+// speech. No Google model or data. The file is ignored by git.
+def whisperModel = file("src/main/assets/models/ggml-base.en-q5_1.bin")
+def whisperModelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin"
+def whisperModelSha256 = "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
+
+def sha256Of = { File f ->
+    def md = java.security.MessageDigest.getInstance("SHA-256")
+    f.withInputStream { ins ->
+        byte[] buf = new byte[1 << 16]
+        int n
+        while ((n = ins.read(buf)) > 0) md.update(buf, 0, n)
+    }
+    md.digest().collect { String.format("%02x", it) }.join("")
+}
+
+tasks.register("fetchWhisperModel") {
+    outputs.file(whisperModel)
+    doLast {
+        if (whisperModel.exists() && sha256Of(whisperModel) == whisperModelSha256) return
+        whisperModel.parentFile.mkdirs()
+        def part = new File(whisperModel.path + ".part")
+        logger.lifecycle("Downloading the Whisper model (about 60 MB)...")
+        new URL(whisperModelUrl).withInputStream { ins -> part.withOutputStream { it << ins } }
+        def got = sha256Of(part)
+        if (got != whisperModelSha256) {
+            part.delete()
+            throw new GradleException("The Whisper model download didn't match its SHA-256 (got ${got}).")
+        }
+        if (whisperModel.exists()) whisperModel.delete()
+        if (!part.renameTo(whisperModel)) throw new GradleException("Couldn't move the Whisper model into place.")
+    }
+}
+preBuild.dependsOn("fetchWhisperModel")

@@ -68,3 +68,8 @@ recently_built/
 test-results/
 playwright-report/
 blob-report/
+
+# Browser voice entry: built by web/build.mjs, models pinned in web/models.lock.json
+voice/
+web/.cache/
+web/node_modules/

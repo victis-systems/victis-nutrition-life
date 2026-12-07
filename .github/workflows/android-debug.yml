@@ -16,9 +16,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Compiling whisper.cpp for voice entry (two phone types, debug and release) takes a while.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: true
 
       - uses: actions/setup-java@v5
         with:
@@ -30,6 +33,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: android-app/package-lock.json
+
+      # The CMake and NDK versions build.gradle asks for, to compile whisper.cpp for voice entry.
+      - name: Install CMake and the NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6" "ndk;28.0.13004108" >/dev/null
 
       - name: Install
         working-directory: android-app
@@ -79,7 +86,7 @@ jobs:
   smoke-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -93,15 +100,25 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # A spoken sentence for the voice entry check (espeak-ng, then 16 kHz mono like a phone's microphone).
+      - name: Make a test recording
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
+          espeak-ng -v en-us -s 140 -w speech.wav "Two eggs and a slice of toast."
+          ffmpeg -loglevel error -y -i speech.wav -ar 16000 -ac 1 -c:a pcm_s16le -fflags +bitexact -flags:a +bitexact -map_metadata -1 voice-test.wav
+
+      # The plain Android image, with no Google apps or services on it.
       - name: Open the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          target: default
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/smoke-test.sh app-debug.apk
+          script: |
+            bash .github/scripts/smoke-test.sh app-debug.apk
+            bash .github/scripts/voice-test.sh voice-test.wav
 
       - uses: actions/upload-artifact@v4
         if: always()

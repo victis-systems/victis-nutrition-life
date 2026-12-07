@@ -44,3 +44,23 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  voice-build:
+    name: Browser voice entry builds (Whisper, no Google)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build voice/ (the deploy does the same)
+        working-directory: web
+        run: npm ci && npm run build
+
+      - name: Gather the site with voice/ in it
+        run: |
+          node scripts/build-site.mjs
+          test -f dist/voice/models/manifest.json

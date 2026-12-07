@@ -182,16 +182,16 @@
     return ev.defaultPrevented;
   };
   // ---- 6. Voice entry ---------------------------------------------------------
-  // Android's WebView has no Web Speech API. When the app ships the
-  // VictisSpeech plugin, give the page a small SpeechRecognition that hands
-  // the work to the phone's own on-device recogniser.
+  // Voice entry: the VictisSpeech plugin runs Whisper (whisper.cpp) on the phone. Give the page a small
+  // speech interface that hands the work to it. Never Android's SpeechRecognizer, which on most phones is
+  // Google's.
   try {
     var hasSpeech = function () {
       var cap = window.Capacitor;
       return !!(cap && typeof cap.isPluginAvailable === "function" && cap.isPluginAvailable("VictisSpeech") &&
         typeof cap.nativePromise === "function");
     };
-    if (hasSpeech() && !window.SpeechRecognition && !window.webkitSpeechRecognition) {
+    if (hasSpeech()) {
       var VictisSpeechRecognition = function () {
         this.lang = "en-US";
         this.continuous = false;
@@ -239,9 +239,10 @@
         this._active = false;
         this.stop();
       };
-      // Marks this one as on-device, so the page offers voice entry with it.
-      VictisSpeechRecognition.onDevice = true;
-      window.SpeechRecognition = VictisSpeechRecognition;
+      // Marks this one as Whisper on the phone, the only speech the page uses.
+      VictisSpeechRecognition.victisWhisper = true;
+      VictisSpeechRecognition.available = function () { return Promise.resolve(true); };
+      window.VictisSpeechRecognition = VictisSpeechRecognition;
     }
   } catch (e) { /* ignore */ }
   // ---- 7. Unsaved typing survives the app being closed in the background ---
