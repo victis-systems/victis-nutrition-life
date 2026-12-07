@@ -27,6 +27,7 @@ mkdirSync(out, { recursive: true });
 for (const f of files) {
   const src = join(repo, f);
   if (!existsSync(src)) throw new Error(`sw.js lists ${f}, but it isn't in the repo`);
+  mkdirSync(dirname(join(out, f)), { recursive: true }); // fonts/ sits in its own folder
   copyFileSync(src, join(out, f));
 }
 // Browser voice entry (Whisper on the device), built by web/build.mjs into voice/. It isn't in the SHELL list:

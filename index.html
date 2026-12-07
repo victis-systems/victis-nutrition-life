@@ -13,9 +13,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <style>button:not([role=switch]),select,textarea,input:not([type=checkbox]):not([type=radio]){min-height:48px}button:not([role=switch]){min-width:48px}[role=switch]{position:relative}[role=switch]::after{content:"";position:absolute;inset:-12px -4px}</style>
+  <style>
+    /* Inter (SIL Open Font License 1.1, by Rasmus Andersson; fonts/LICENSE-Inter.txt), shipped inside the app so the
+       phone's own font isn't used and nothing is loaded from outside the app (Derek, 2026-12-07: "Inter in all apps"). */
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/Inter-Regular.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/Inter-Medium.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/Inter-Bold.woff2) format("woff2"); }
+    body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    /* Report a bug: the kit's sheet names system-ui, so Inter is put first here without editing the kit's copy. */
+    body .vrb { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  </style>
 </head>
 <body style="margin:0;background:#0a0a0f;">
-<div id="root"><div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#9a9ab0;font:15px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;"><div style="font-size:22px;font-weight:700;color:#e8e8f0;">Nutrition Life</div><div>Loading…</div></div></div>
+<div id="root"><div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#9a9ab0;font:15px Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;"><div style="font-size:22px;font-weight:700;color:#e8e8f0;">Nutrition Life</div><div>Loading…</div></div></div>
 <script>/**
  * @license React
  * react.production.min.js
@@ -2059,7 +2070,7 @@ function victisSaveFailed(key) {
     const el = document.createElement("div");
     el.setAttribute("role", "alert");
     el.style.cssText =
-      "position:fixed;left:12px;right:12px;bottom:84px;z-index:100000;background:#2a1215;border:1px solid #FF6B6B;color:#fff;border-radius:12px;padding:12px 14px;font:13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.5);";
+      "position:fixed;left:12px;right:12px;bottom:84px;z-index:100000;background:#2a1215;border:1px solid #FF6B6B;color:#fff;border-radius:12px;padding:12px 14px;font:13px/1.5 Inter,-apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.5);";
     el.textContent =
       "That didn't save. This app's storage on your phone is full. Export a backup from Settings \u2192 Data, free up some space on your phone, and try again.";
     el.onclick = () => el.remove();
@@ -10258,7 +10269,7 @@ function App() {
         background: "var(--c-bg)",
         minHeight: "100vh",
         fontFamily:
-          "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+          "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
         color: "var(--c-text)",
       },
     },
