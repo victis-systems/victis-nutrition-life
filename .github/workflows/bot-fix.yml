@@ -1,0 +1,219 @@
+# Fix bot: when a bug report arrives (label "from-user"), Claude looks for the cause and
+# writes a fix. A script then checks the change and opens a pull request.
+# Add the "bot-fix" label to any issue to have the bot try it (again).
+# Every Monday it also picks up reports that waited because of the weekly limit.
+# "Run Bug Report" in the Dev app's Merge tab starts it with no issue number: it then works
+# every open report it hasn't tried yet, within the weekly limit.
+# Needs the ANTHROPIC_API_KEY repository secret. See BOT-SETUP.md.
+name: Fix bot
+
+on:
+  issues:
+    types: [opened, labeled]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC, before the weekly bundle
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to fix (leave empty to work every report not tried yet)
+        required: false
+
+# Each job asks only for what it needs. The job where Claude works can't write anything,
+# the test job holds nothing, and the job that opens the pull request runs none of the
+# bot's code.
+permissions: {}
+
+jobs:
+  pick:
+    # Set the repository variable BOT_MODE to "local" to stop this workflow and run the
+    # bot on your own computer instead (.github/bot/run-local.sh).
+    if: >-
+      vars.BOT_MODE != 'local' && (
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'from-user')) ||
+      (github.event.action == 'labeled' && github.event.label.name == 'bot-fix'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      issues: ${{ steps.pick.outputs.issues }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Pick reports within the weekly limit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKLY_CAP: ${{ vars.BOT_WEEKLY_CAP || '3' }}
+          EVENT: ${{ github.event_name }}
+          EVENT_ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          MANUAL: ${{ (github.event_name == 'workflow_dispatch' && inputs.issue != '') || github.event.label.name == 'bot-fix' }}
+        run: |
+          bash .github/bot/labels.sh
+          sweep=false
+          if [ "$EVENT" = "schedule" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ -z "$EVENT_ISSUE" ]; }; then
+            sweep=true
+          fi
+          if [ "$sweep" = "true" ]; then
+            candidates="$(gh issue list --state open --label from-user --limit 100 --json number,labels \
+              --jq '.[] | select([.labels[].name] | index("bot-tried") | not) | .number' | sort -n)"
+          else
+            candidates="$EVENT_ISSUE"
+          fi
+          since="$(date -u -d '7 days ago' +%Y-%m-%d)"
+          used="$(gh issue list --state all --label bot-tried --search "updated:>=$since" --limit 200 --json number --jq length)"
+          picked=()
+          for n in $candidates; do
+            state="$(gh issue view "$n" --json state --jq .state)"
+            tried="$(gh issue view "$n" --json labels --jq '[.labels[].name] | index("bot-tried") != null')"
+            [ "$state" = "OPEN" ] || continue
+            if [ "$tried" = "true" ] && [ "$MANUAL" != "true" ]; then continue; fi
+            if [ "$used" -ge "$WEEKLY_CAP" ]; then
+              if [ "$sweep" != "true" ]; then
+                gh issue comment "$n" --body "The fix bot has used this week's limit of $WEEKLY_CAP tries, so it will pick this up on Monday. To raise the limit, change the BOT_WEEKLY_CAP repository variable."
+              fi
+              continue
+            fi
+            gh issue edit "$n" --add-label bot-tried >/dev/null
+            picked+=("$n")
+            used=$((used + 1))
+          done
+          json="$(printf '%s\n' "${picked[@]}" | jq -R 'select(length > 0) | tonumber' | jq -sc .)"
+          echo "issues=$json" >> "$GITHUB_OUTPUT"
+          echo "Picked: $json"
+
+  fix:
+    needs: pick
+    if: needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+      id-token: write # the Claude action asks for it at start-up; this job still can't write
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    env:
+      ISSUE: ${{ matrix.issue }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Gather the report and keep a clean copy of the code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/bot/prepare.sh "$ISSUE"
+          bash .github/bot/snapshot.sh "$RUNNER_TEMP/clean"
+
+      - name: Claude looks for the fix
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: >-
+            Read .github/bot/fix-prompt.md and follow it exactly. The bug report is in
+            .bot-input/issue.md. Write your result to .bot-input/result.md.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 40
+            --allowedTools "Read,Glob,Grep,Edit(./**),Write(./**)"
+            --disallowedTools "Bash,WebFetch,WebSearch,Edit(./.git),Write(./.git),Edit(./.git/**),Write(./.git/**),Edit(./.github/**),Write(./.github/**)"
+
+      - name: Save the change as a patch
+        if: always()
+        run: bash "$RUNNER_TEMP/clean.collect.sh" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/clean" "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fix-${{ matrix.issue }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test:
+    needs: [pick, fix]
+    if: always() && needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: fix-${{ matrix.issue }}
+          path: ${{ runner.temp }}/in
+
+      - name: Run the tests with the fix
+        run: |
+          mkdir -p "$RUNNER_TEMP/tests"
+          cp .github/bot/run-tests.sh "$RUNNER_TEMP/run-tests.sh"
+          bash "$RUNNER_TEMP/run-tests.sh" "$RUNNER_TEMP/in/change.patch" > "$RUNNER_TEMP/tests/result.txt"
+          echo "Tests: $(cat "$RUNNER_TEMP/tests/result.txt")"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.issue }}
+          path: ${{ runner.temp }}/tests/
+          retention-days: 7
+
+  open:
+    needs: [pick, fix, test]
+    if: always() && needs.pick.outputs.issues != '[]' && needs.pick.outputs.issues != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pick.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: fix-${{ matrix.issue }}
+          path: ${{ runner.temp }}/in
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: tests-${{ matrix.issue }}
+          path: ${{ runner.temp }}/tests
+
+      - name: Check the change and open a pull request
+        env:
+          ISSUE: ${{ matrix.issue }}
+          GH_TOKEN: ${{ github.token }}
+          PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          BASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+        run: |
+          TESTS="$(cat "$RUNNER_TEMP/tests/result.txt" 2>/dev/null || echo none)"
+          export TESTS
+          bash .github/bot/finish.sh "$ISSUE" "$RUNNER_TEMP/in/change.patch" "$RUNNER_TEMP/in/result.md"

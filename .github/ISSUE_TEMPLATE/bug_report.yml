@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Nutrition Life doesn't work the way it should. The fix bot picks this up on its own.
+title: "[Bug] "
+labels: ["bug", "from-user"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports from the app arrive here on their own. Use this form for one you find yourself.
+        Don't include names, email addresses, account numbers or anything else personal.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      placeholder: "The app does something unexpected when I tap ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "1.0.0"
+    validations:
+      required: false
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: "14"
+    validations:
+      required: false
