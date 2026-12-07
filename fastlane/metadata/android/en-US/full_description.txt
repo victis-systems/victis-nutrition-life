@@ -22,7 +22,7 @@ WHAT YOU DO IN IT
 
 WHAT MAKES IT DIFFERENT
 
-Based on a search of F-Droid's public library on 12/4/2026, we found no other food log that lets you type a meal the way you'd say it, like "2 eggs and 1 slice toast", and gives you calories, protein, carbs and fat from a built-in list of 7,736 U.S. government (USDA) foods, with no internet at all. Nutrition Life does it in an app under 5 MB whose only permissions are the microphone, for voice entry that's turned into text on the phone, and internet, used only to send a bug report you write. It also logs water and weight against goals you set, and locks with a PIN. It collects no data, has no account and no tracking, uses no Google services, and runs nothing in the background, so it doesn't drain your battery when it's closed.
+Based on a search of F-Droid's public library on 12/4/2026, we found no other food log that lets you type a meal the way you'd say it, like "2 eggs and 1 slice toast", and gives you calories, protein, carbs and fat from a built-in list of 7,736 U.S. government (USDA) foods, with no internet at all. Nutrition Life does it in an app under 70 MB (most of it the speech model, so voice entry needs no internet) whose only permissions are the microphone, for voice entry that's turned into text on the phone, and internet, used only to send a bug report you write. It also logs water and weight against goals you set, and locks with a PIN. It collects no data, has no account and no tracking, uses no Google services, and runs nothing in the background, so it doesn't drain your battery when it's closed.
 
 NON-FREE NETWORK SERVICES
 
