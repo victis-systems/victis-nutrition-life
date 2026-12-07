@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script src="webvoice.js"></script>
+  <script src="voice-entry.js"></script>
   <title>Nutrition Life</title>
   <meta name="description" content="A free tool for tracking your food and water. No account required. Works offline." />
   <meta name="theme-color" content="#7A4A1F" />
@@ -6946,22 +6948,16 @@ function MilestonePopup({ milestone, onClose, profile }) {
     ),
   );
 }
-// Voice entry only ever uses speech recognition that runs on the phone. Chrome's normal one sends the audio to Google.
+// Voice entry is Whisper on this device only: the VictisSpeech plugin (whisper.cpp) in the Android app, or Whisper
+// in a worker in a browser (voice-entry.js, once voice/ is built). Never the browser's own speech recognition:
+// Chrome's, even "on device", is Google's.
 function victisSpeechCtor() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  if (SR.onDevice === true) return SR;
-  if (SR.prototype && "processLocally" in SR.prototype && typeof SR.available === "function") return SR;
-  return null;
+  const SR = window.VictisSpeechRecognition;
+  return SR && SR.victisWhisper === true ? SR : null;
 }
-// Checked when the mic is tapped, not at page load (calling it at load crashed Chromium in the browser tests).
 function victisLocalSpeech(SR) {
-  if (SR.onDevice === true) return Promise.resolve(true);
   try {
-    return Promise.resolve(SR.available({ langs: ["en-US"], processLocally: true })).then(
-      (s) => s === "available",
-      () => false,
-    );
+    return Promise.resolve(SR.available()).then((ok) => !!ok, () => false);
   } catch (e) {
     return Promise.resolve(false);
   }
@@ -6975,11 +6971,10 @@ function MicButton({ onResult }) {
     if (!supported) return;
     victisLocalSpeech(SR).then((ok) => {
       if (!ok) {
-        alert("Voice input only works when your phone can turn speech into text by itself, and it can't right now. Please type it instead.");
+        alert("Voice entry isn't set up on this device. Please type it instead.");
         return;
       }
       const rec = new SR();
-      if (SR.onDevice !== true) rec.processLocally = true;
       recRef.current = rec;
       rec.continuous = false;
       rec.interimResults = false;
