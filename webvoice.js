@@ -1,8 +1,8 @@
 /*
  * Voice entry in a browser (the web version, or a Dev tab): the microphone is recorded in this page at 16 kHz, and
- * Whisper base (OpenAI's model, MIT) turns it into text in a worker (voice/lib/whisper-worker.js, onnxruntime-web's wasm
- * build). Nothing is sent anywhere: the model files come from this site's voice/models folder once, are checked by
- * SHA-256 and kept in the browser. Never the browser's own speech recogniser: Chrome's, even "on device", is Google's.
+ * Whisper base.en (OpenAI's model, MIT) turns it into text in a worker (voice/lib/whisper-worker.js, whisper.cpp built
+ * to WebAssembly; no ONNX Runtime, no Google code). Nothing is sent anywhere: the model files come from this site's
+ * voice/models folder once, are checked by SHA-256 and kept in the browser. Never the browser's own speech recogniser: Chrome's, even "on device", is Google's.
  *
  * Only switched on when voice/ has been built next to the page, or at the site's root (cd web && npm ci && npm run
  * build); otherwise the mic says voice entry isn't set up and the person types. voice-entry.js turns this into the
