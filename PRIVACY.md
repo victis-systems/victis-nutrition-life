@@ -68,4 +68,4 @@ If this policy changes, we'll update this page and the date at the top. If Nutri
 
 ## Contact
 
-Questions about this policy? Use the contact email on Nutrition Life's Google Play page.
+Questions about this policy? Email victis.systems@gmail.com.
