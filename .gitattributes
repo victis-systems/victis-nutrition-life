@@ -1,0 +1,3 @@
+# The browser speech engine is pinned by SHA-256 (web/engine/engine.lock.json): never change its line endings.
+web/engine/whisper-engine.mjs -text
+web/engine/whisper-engine.wasm binary

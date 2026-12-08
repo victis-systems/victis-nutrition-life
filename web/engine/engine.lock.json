@@ -1,0 +1,9 @@
+{
+  "about": "The browser speech engine, built on this PC by build-engine.sh from whisper.cpp (MIT, ggml) with Emscripten (MIT). Only ggml's CPU code: no ONNX Runtime, no Google code (no protobuf, abseil, flatbuffers, XNNPACK, Highway, WebGPU/Dawn). A different file stops web/build.mjs. Rebuild: EMSDK=<emsdk 7.0.4 folder> bash engine/build-engine.sh ../android-app/whisper.cpp engine",
+  "whisper.cpp": { "tag": "v1.9.5", "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037", "from": "android-app/whisper.cpp (git submodule)" },
+  "emscripten": "7.0.4",
+  "files": {
+    "whisper-engine.mjs": "fcdab9e2c8dadb1512465095d4e14c15388eee930572c976a8b1cec1457cbe21",
+    "whisper-engine.wasm": "2c66674a5c9ffce462914e4cd0f35cd2ad2dd7b087e9487bbc9746d7f30d6798"
+  }
+}
