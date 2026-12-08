@@ -6,6 +6,8 @@ NO TRACKING
 
 There's no account to make, no ads and no analytics. Everything you log stays on your phone. Victis can't see what you eat, and no one else can either.
 
+Questions about privacy: victis.systems@gmail.com
+
 WORKS WITHOUT INTERNET
 
 The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. You don't need a data plan or Wi-Fi at home to use it. Update it whenever you're on Wi-Fi, and your log stays where it is.
