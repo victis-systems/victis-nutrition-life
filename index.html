@@ -339,6 +339,12 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <!-- Report a bug: the one thing in the app that goes online, and only when the person taps Send. -->
 <script src="victis-report-bug.js"></script>
 <script>try{VictisReportBug.init({app:"Nutrition Life",name:"Nutrition Life",version:"1.0.0"});}catch(e){console.error("Report a bug failed to start:",e);}</script>
+<!-- Delete protection: an optional delete PIN and Recently deleted (30 days), on this phone only. No network. -->
+<script src="victis-delete-guard.js"></script>
+<script>
+  // Android Back closes a Delete protection sheet first.
+  window.addEventListener("victisandroidback",function(e){ try{ if(window.VictisDeleteGuard&&window.VictisDeleteGuard.back()) e.preventDefault(); }catch(x){} });
+</script>
 <script>
   // window.storage: localStorage first; photos and anything too big for localStorage go to IndexedDB
   window.victisIDB=(function(){
@@ -2082,6 +2088,169 @@ function victisSaveFailed(key) {
     }, 9000);
   } catch (e) {}
 }
+// ---- Delete protection (victis-delete-guard.js, the _kits/delete-guard kit) ----
+// Derek, 2026-12-08: "Add it to all apps". Before anything is deleted: the
+// delete PIN when one is set, then a copy in Recently deleted for 30 days, on
+// this phone only. If the copy can't be kept, nothing is deleted. The app-lock
+// PIN, master PIN and kid mode stay exactly as they were; this sits beside them.
+/** A short message at the bottom of the screen (Delete protection's own words). */
+function vdgNotice(text) {
+  try {
+    const el = document.createElement("div");
+    el.setAttribute("role", "alert");
+    el.style.cssText =
+      "position:fixed;left:12px;right:12px;bottom:84px;z-index:100000;background:#2a1215;border:1px solid #FF6B6B;color:#fff;border-radius:12px;padding:12px 14px;font:13px/1.5 Inter,-apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.5);";
+    el.textContent = text;
+    el.onclick = () => el.remove();
+    document.body.appendChild(el);
+    setTimeout(() => {
+      try {
+        el.remove();
+      } catch (e) {}
+    }, 6e3);
+  } catch (e) {}
+}
+function vdg() {
+  return window.VictisDeleteGuard || null;
+}
+/** Asks the delete PIN (when one is set), then keeps `payload` in Recently
+ *  deleted. Resolves { id } when the delete may go ahead, or null when it mustn't. */
+function guardDelete(what, kind, label, payload, action) {
+  const g = vdg();
+  if (!g) return Promise.resolve({ id: null });
+  return g.allow({ what: what, action: action }).then((ok) => {
+    if (!ok) return null;
+    if (!kind) return { id: null };
+    return vdgKeep(kind, label, payload);
+  });
+}
+/** Keeps a copy without asking the PIN.
+ *  Returns { id }, or null after saying it couldn't be kept. */
+function vdgKeep(kind, label, payload) {
+  const g = vdg();
+  if (!g) return { id: null };
+  try {
+    return { id: g.keep({ kind: kind, label: String(label).slice(0, 200), data: payload }) };
+  } catch (err) {
+    vdgNotice(err.message);
+    return null;
+  }
+}
+/** Drops the Recently deleted copy when the delete didn't happen after all. */
+function unkeep(gd) {
+  const g = vdg();
+  if (g && gd && gd.id) {
+    try {
+      g.remove(gd.id);
+    } catch (e) {}
+  }
+}
+/** Changes a saved list and tells the screens showing it to load it again. */
+function vdgPut(key, change) {
+  return Promise.resolve(window.storage.get(key)).then((r) => {
+    let cur = null;
+    try {
+      cur = r ? JSON.parse(r.value) : null;
+    } catch (e) {}
+    const text = JSON.stringify(change(cur));
+    return Promise.resolve(window.storage.set(key, text)).then((ok) => {
+      if (!ok) return false;
+      try {
+        window.dispatchEvent(new StorageEvent("storage", { key: key, newValue: text }));
+      } catch (e) {}
+      return true;
+    });
+  });
+}
+/** Brings back one thing from Recently deleted: { key, item, index } goes back
+ *  into its saved list where it was. Already there (an Undo put it back): left alone. */
+function vdgRestore(item) {
+  const d = (item && item.data) || {};
+  if ("string" !== typeof d.key || !d.item || "object" !== typeof d.item) return false;
+  const same = JSON.stringify(d.item);
+  return vdgPut(d.key, (cur) => {
+    const list = Array.isArray(cur) ? cur.slice() : [];
+    if (list.some((x) => JSON.stringify(x) === same)) return list;
+    const at = "number" === typeof d.index && d.index >= 0 ? Math.min(d.index, list.length) : list.length;
+    list.splice(at, 0, d.item);
+    return list;
+  }).catch(() => false);
+}
+/** What Recently deleted lists for a food log entry. */
+function vdgDay(ymd) {
+  try {
+    return new Date(ymd + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  } catch (e) {
+    return String(ymd || "");
+  }
+}
+if (vdg()) vdg().init({ app: "victis-nutrition-life", name: "Nutrition Life", restore: vdgRestore });
+/** The Delete protection card in Settings → Data, next to Report a bug. */
+function VdgCard() {
+  const [, setTick] = useState(0);
+  const g = vdg();
+  if (!g) return null;
+  const s = g.status();
+  const after = () => setTick((t) => t + 1);
+  const btn = {
+    minHeight: 48,
+    padding: "0 14px",
+    background: "transparent",
+    border: "1px solid var(--c-border)",
+    borderRadius: 8,
+    color: "var(--c-primary)",
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: "pointer",
+  };
+  return React.createElement(
+    "div",
+    {
+      id: "guard-card",
+      style: {
+        marginTop: 16,
+        padding: "14px 16px",
+        background: "var(--c-bg-sec)",
+        border: "1px solid var(--c-border-soft)",
+        borderRadius: 12,
+        textAlign: "left",
+      },
+    },
+    React.createElement(
+      "div",
+      { style: { fontSize: 15, fontWeight: 600, color: "var(--c-text)", marginBottom: 4 } },
+      "Delete protection",
+    ),
+    React.createElement(
+      "div",
+      { style: { fontSize: 13, color: "var(--c-muted)", lineHeight: 1.5, marginBottom: 6 } },
+      "An optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.",
+    ),
+    React.createElement(
+      "div",
+      { style: { fontSize: 13, color: "var(--c-muted)", marginBottom: 10 } },
+      (s.pin ? "Delete PIN is on." : "Delete PIN is off.") +
+        " " +
+        (s.kept
+          ? s.kept + (1 === s.kept ? " thing" : " things") + " in Recently deleted."
+          : "Nothing in Recently deleted."),
+    ),
+    React.createElement(
+      "div",
+      { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+      React.createElement(
+        "button",
+        { "data-act": "guard-settings", onClick: () => g.openSettings().then(after), style: btn },
+        "Delete protection",
+      ),
+      React.createElement(
+        "button",
+        { "data-act": "guard-trash", onClick: () => g.openTrash().then(after), style: btn },
+        "Recently deleted",
+      ),
+    ),
+  );
+}
 function useStorage(key, initial) {
   const [val, setVal] = useState(initial);
   const keyRef = React.useRef(key);
@@ -3510,6 +3679,7 @@ function ProfileSetup({
                 "Report a bug",
               ),
             ),
+            React.createElement(VdgCard, null),
             (appPin || masterPin) &&
               React.createElement(
                 "div",
@@ -5018,6 +5188,27 @@ function ProfileSetup({
                 { style: { color: "var(--c-muted)" } },
                 "In this app's storage on your phone. It never leaves the phone unless you export it yourself. The microphone button turns speech into text on this device with Whisper, an open speech model, with no Google; the recording isn't kept or sent anywhere. Calorie estimates are worked out on the device from a built-in copy of the USDA FoodData Central database, so nothing you type is looked up online." +
                   " Backup and the Excel export use tools that ship with the app. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send.",
+              ),
+            ),
+            React.createElement(
+              "div",
+              { style: { marginBottom: 20 } },
+              React.createElement(
+                "div",
+                {
+                  style: {
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: "var(--c-accent)",
+                    marginBottom: 8,
+                  },
+                },
+                "Delete Protection",
+              ),
+              React.createElement(
+                "div",
+                { style: { color: "var(--c-muted)" } },
+                "Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only. Both are in Settings → Data.",
               ),
             ),
             React.createElement(
@@ -8235,14 +8426,24 @@ function Nutrition({
             React.createElement(
               "button",
               {
+                // Delete protection: the delete PIN (when one is set), then a
+                // copy in Recently deleted, then the entry goes.
                 onClick: () =>
-                  setLog((prev) => {
-                    // Remove only this entry: entries restored without an id,
-                    // or sharing one, all went at once when matched by id.
-                    const list = prev || [];
-                    return list.includes(e)
-                      ? list.filter((x) => x !== e)
-                      : list.filter((x) => x.id !== e.id);
+                  guardDelete(
+                    "this food entry",
+                    "food",
+                    "Food: " + String(e.desc || "Entry").slice(0, 80) + " (" + [e.meal, vdgDay(e.date)].filter(Boolean).join(", ") + ")",
+                    { key: "ft_nutrition_log", item: e, index: (log || []).indexOf(e) },
+                  ).then((gd) => {
+                    if (!gd) return;
+                    setLog((prev) => {
+                      // Remove only this entry: entries restored without an id,
+                      // or sharing one, all went at once when matched by id.
+                      const list = prev || [];
+                      return list.includes(e)
+                        ? list.filter((x) => x !== e)
+                        : list.filter((x) => x.id !== e.id);
+                    });
                   }),
                 "aria-label": "Delete " + e.desc,
                 title: "Delete",

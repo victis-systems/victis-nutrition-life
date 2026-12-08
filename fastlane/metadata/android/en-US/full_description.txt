@@ -6,6 +6,8 @@ NO TRACKING
 
 There's no account to make, no ads and no analytics. Everything you log stays on your phone. Victis can't see what you eat, and no one else can either.
 
+Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.
+
 Questions about privacy: victis.systems@gmail.com
 
 WORKS WITHOUT INTERNET

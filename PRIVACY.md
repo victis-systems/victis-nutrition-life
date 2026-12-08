@@ -58,6 +58,8 @@ Android's automatic Google backup is turned off for Nutrition Life, so your data
 
 You can delete entries in the app at any time. To erase everything, open your phone's Settings, go to Apps, then Nutrition Life, then Storage, and tap Clear storage. Uninstalling the app does the same. Because we never had a copy, there's nothing for us to delete on our end. Backup files you've saved elsewhere stay until you delete them.
 
+Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only. Both are under Settings, Data. The PIN is kept only as a scrambled check value (PBKDF2), never as the PIN itself, and after 5 wrong tries in a row there's a short wait before the next try. If you forget it, "Forgot the PIN?" turns it off by itself after 24 hours. Recently deleted never goes in a backup file, everything in it is deleted after 30 days, and "Empty now" deletes it right away.
+
 ## Children
 
 Nutrition Life is made for adults and isn't directed to children. It doesn't collect information from anyone, of any age.
