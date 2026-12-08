@@ -60,8 +60,10 @@ for f in "${SOURCES[@]}"; do
   objs+=("$o")
 done
 
+# It runs in a worker but is built for "web": the worker hands it the .wasm bytes (wasmBinary), so the loader never
+# fetches anything itself, and "web" leaves out the file reader Emscripten adds for workers (no network code at all).
 em++ -O3 -msimd128 "${objs[@]}" -o "$OUT/whisper-engine.mjs" \
-  -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker -sFILESYSTEM=0 \
+  -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web -sFILESYSTEM=0 \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=5MB \
   -sEXPORTED_FUNCTIONS=_malloc,_free,_vw_init,_vw_transcribe,_vw_free \
   -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32 \

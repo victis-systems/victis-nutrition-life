@@ -3,7 +3,7 @@
   "whisper.cpp": { "tag": "v1.9.5", "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037", "from": "android-app/whisper.cpp (git submodule)" },
   "emscripten": "7.0.4",
   "files": {
-    "whisper-engine.mjs": "75c3fce77ae1199ee4fd492e0b59736266111563ac620ee0275f9979b3108d03",
+    "whisper-engine.mjs": "fcdab9e2c8dadb1512465095d4e14c15388eee930572c976a8b1cec1457cbe21",
     "whisper-engine.wasm": "2c66674a5c9ffce462914e4cd0f35cd2ad2dd7b087e9487bbc9746d7f30d6798"
   }
 }
