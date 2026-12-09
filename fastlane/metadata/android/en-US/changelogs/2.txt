@@ -1,0 +1,4 @@
+- Delete protection: you can set a PIN that's asked for before anything is deleted, and Recently deleted keeps what you delete for 30 days.
+- Report a bug: write what went wrong and send it, only when you tap Send.
+- The app now uses the Inter font, built in, instead of the phone's Google font.
+- Privacy questions now go to victis.systems@gmail.com.
