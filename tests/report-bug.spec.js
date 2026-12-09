@@ -46,6 +46,9 @@ test('Report a bug sends only the words, the app and its version when online', a
 test('Report a bug made offline waits on the phone and sends when back online', async ({ page, context, errors, blocked }) => {
   const intake = await fakeIntake(page);
   await start(page);
+  // The bundled Inter files come from the test server here (on a phone they're inside the app), so load every
+  // weight before going offline.
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   intake.up = false;
   await context.setOffline(true);
   await openReportBug(page);
