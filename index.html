@@ -433,7 +433,7 @@ function victisCreatedBy() {
           color: "var(--c-muted)",
           textDecoration: "underline",
           display: "inline-block",
-          padding: "6px 4px",
+          padding: "15px 8px",
         },
       },
       "Created by Victis Systems",
@@ -2693,11 +2693,17 @@ function ProfileSetup({
                 onClick: () => setProfileTab(t.key),
                 style: {
                   flex: 1,
+                  minWidth: 0,
                   minHeight: 48,
                   padding: "8px 4px 10px",
                   borderRadius: "8px 8px 0 0",
                   border: "none",
                   cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 2,
                   background:
                     profileTab === t.key ? "var(--c-bg-ter)" : "transparent",
                   color:
@@ -2710,9 +2716,9 @@ function ProfileSetup({
                       : "2px solid transparent",
                 },
               },
-              t.icon,
+              React.createElement("span", null, t.icon),
               " ",
-              t.label,
+              React.createElement("span", null, t.label),
             ),
           ),
         ),
@@ -7700,6 +7706,7 @@ function Nutrition({
   waterLog: waterLog,
   setWaterLog: setWaterLog,
   setWeights: setWeights,
+  weights: weights,
   onOpenSettings: onOpenSettings,
 }) {
   const MEAL_TYPES = ["Breakfast", "Lunch", "Dinner", "Snack"];
@@ -7937,8 +7944,8 @@ function Nutrition({
         { style: { fontSize: 13, color: "var(--c-muted)" } },
         calGoal
           ? eaten <= calGoal
-            ? fmt(calGoal - eaten) + " kcal left"
-            : fmt(eaten - calGoal) + " kcal over"
+            ? fmt(calGoal - eaten) + " calories left"
+            : fmt(eaten - calGoal) + " calories over"
           : null,
       ),
     ),
@@ -7967,7 +7974,7 @@ function Nutrition({
       React.createElement(
         "span",
         { style: { fontSize: 14, color: "var(--c-muted)" } },
-        calGoal ? "/ " + fmt(calGoal) + " kcal" : "kcal",
+        calGoal ? "/ " + fmt(calGoal) + " calories" : "calories",
       ),
     ),
     calGoal
@@ -8102,6 +8109,7 @@ function Nutrition({
       ),
     ),
   );
+  const todayWeight = (weights || []).find((w) => w && w.date === todayStr);
   const weightCard = React.createElement(
     "div",
     { style: card },
@@ -8134,8 +8142,17 @@ function Nutrition({
       ),
       React.createElement(
         "div",
-        { style: { fontSize: 13, color: "var(--c-muted)" } },
-        "Once a day is enough",
+        {
+          "aria-live": "polite",
+          style: {
+            fontSize: 13,
+            color: todayWeight ? "var(--c-text)" : "var(--c-muted)",
+            fontWeight: todayWeight ? 600 : 400,
+          },
+        },
+        todayWeight
+          ? "Saved today: " + todayWeight.v + " " + (todayWeight.unit || weightUnit)
+          : "Once a day is enough",
       ),
     ),
     React.createElement(
@@ -8204,6 +8221,7 @@ function Nutrition({
         rows: 3,
         style: {
           ...fieldStyle,
+          fontFamily: "inherit",
           minHeight: 84,
           resize: "none",
           lineHeight: 1.5,
@@ -8294,7 +8312,7 @@ function Nutrition({
         "div",
         { style: { fontSize: 12, color: "var(--c-muted)", marginTop: 2 } },
         n + (n === 1 ? " entry" : " entries"),
-        anyEstimate ? " · ≈ " + fmt(eaten) + " kcal" : "",
+        anyEstimate ? " · ≈ " + fmt(eaten) + " cal" : "",
       ),
     ),
     n > 0 &&
@@ -8395,7 +8413,7 @@ function Nutrition({
                     },
                     "≈ ",
                     e.calories,
-                    " kcal · P ",
+                    " cal · P ",
                     e.protein,
                     "g · C ",
                     e.carbs,
@@ -8419,7 +8437,7 @@ function Nutrition({
                         },
                       },
                       it.name
-                        ? `${it.text} → ${victisShortName(it.name)} (${it.grams} g, ${it.cal} kcal)`
+                        ? `${it.text} → ${victisShortName(it.name)} (${it.grams} g, ${it.cal} cal)`
                         : `${it.text} → not found, not counted`,
                     ),
                   )
@@ -9826,6 +9844,7 @@ function App() {
         waterLog: waterLog,
         setWaterLog: setWaterLog,
         setWeights: setWeights,
+        weights: weights,
         profile: profile,
         log: nutritionLog,
         setLog: setNutritionLog,
